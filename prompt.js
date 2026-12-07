@@ -174,3 +174,100 @@ function enPrompt({ projectPath, name, key, repoUrl, focus }) {
 	];
 	return [...head, ...body].filter((line) => line !== null);
 }
+/**
+ * Build the closed-loop prompt: competitor/product discovery → two artifacts →
+ * board import → review queue.
+ *
+ * This is the "one button" entry point that ties the `product-discovery-toolkit`
+ * skill to the plugin: the skill owns the method and the JSON contract, the
+ * plugin owns the import and the review. The prompt names both so a fresh
+ * session can finish the loop without the user re-explaining anything.
+ *
+ * @param {object} config
+ * @param {string} config.product      Product or competitor to analyze (required).
+ * @param {string} [config.url]        Official site / docs entry point.
+ * @param {string} [config.focus]      Optional emphasis from the user.
+ * @param {string} [config.outputDir]  Where to write the two artifacts (workspace-relative ok).
+ * @param {'zh'|'en'} [config.language]
+ * @returns {string}
+ */
+export function composeDiscoveryPrompt(config) {
+	const product = String(config?.product ?? '').trim();
+	if (product === '') throw new Error('composeDiscoveryPrompt: product is required');
+	const language = config?.language === 'en' ? 'en' : 'zh';
+	const url = String(config?.url ?? '').trim();
+	const focus = String(config?.focus ?? '').trim();
+	const slug = product.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'discovery';
+	const outputDir = String(config?.outputDir ?? '').trim() || `discovery/${slug}`;
+	return (language === 'zh'
+		? discoveryPromptZh({ product, url, focus, outputDir })
+		: discoveryPromptEn({ product, url, focus, outputDir })).join('\n');
+}
+
+/** Chinese closed-loop prompt body. */
+function discoveryPromptZh({ product, url, focus, outputDir }) {
+	return [
+		'你是资深产品经理 + 敏捷教练。请对 **' + product + '** 走完一次「竞品/产品剖析 → 用户故事」的闭环，并把结果落到「用户故事看板」上接受人工评审。',
+		'',
+		url === '' ? null : '官方入口：' + url,
+		focus === '' ? null : '本次重点关注：' + focus,
+		'输出目录：' + outputDir + '（相对当前工作区；先确保目录存在）',
+		'',
+		'## 第一步：用 product-discovery-toolkit skill 产出两份产物',
+		'如果当前会话有 `product-discovery-toolkit` skill，**先加载它并严格遵循它的三段流程**（Discover → Map → Refine）与 JSON 契约；没有该 skill 时按下面的等价清单执行，不要自由发挥。',
+		'最终必须在 ' + outputDir + ' 下写出两个文件（写完后用 skill 自带的校验脚本校验）：',
+		'1. product-research.json —— document_type = product_feature_jtbd_user_story_analysis：产品事实与版本、能力组、产品级与能力级 JTBD、personas、初始用户故事（US-001…）、来源 SRC-xx。',
+		'2. agile-planning.json —— document_type = agile_product_planning：Impact Map、用户旅程（含阶段）、故事地图（backbone + release slices + walking skeleton）、themes、epics、精化后的故事（AS-001…，含 3C、INVEST、Given/When/Then 验收标准、origin_story_ids 回指 US-xx）。',
+		'硬性要求：',
+		'- 事实先于解释：能力主张必须有官方来源；推断必须标注 analyst_hypothesis；',
+		'- 不要编造优先级、故事点、排期或团队承诺——这两个产物本来就不该有优先级和故事点；',
+		'- 每条精化故事必须有：title、card.statement、conversation、confirmation.acceptance_criteria（Given/When/Then）、invest_assessment、readiness_state、origin_story_ids；',
+		'- ID 稳定且可追溯：AS-xxx 通过 origin_story_ids 回指 US-xxx，epic/theme/journey/feature/source 用各自前缀。',
+		'',
+		'## 第二步：直接导入看板（必须调用工具，不要只在对话里复述）',
+		'先调 `story_board_query {view:"products"}` 看该产品是否已存在，避免重复建产品。然后：',
+		'1. `story_board_import { artifactPath: "' + outputDir + '/product-research.json", productName: "' + product + '" }`',
+		'   → 产品研究、角色、能力组、来源、初始故事（discovery 阶段，留在产品待办池）。',
+		'2. `story_board_import { artifactPath: "' + outputDir + '/agile-planning.json", projectName: "' + product + ' 产品规划" }`',
+		'   → Impact Map、旅程、故事地图、主题、史诗、精化故事；每条 release slice 会自动变成一块「发布看板」，其中的故事进入待开发列。',
+		'3. 若两个产物的产品名与第一步不一致，用 productName / projectName 显式对齐；重复导入是幂等的，不会产生重复故事。',
+		'',
+		'## 第三步：汇报，并把人放到评审位上',
+		'用 4 行以内汇报：建了什么产品/项目、多少条研究故事与精化故事、多少个主题/史诗/发布切片、有多少条故事待评审。',
+		'然后明确告诉我：打开侧边栏「用户故事看板」→「评审」页签逐条审核（通过 / 退回 / 重置），审核通过的故事才会在 DoR 上放行进入迭代。**不要替我批量通过评审**——评审是产品经理的人工职责。'
+	].filter((line) => line !== null);
+}
+
+/** English closed-loop prompt body. */
+function discoveryPromptEn({ product, url, focus, outputDir }) {
+	return [
+		'You are a senior product manager and agile coach. Run one closed loop of **competitor/product discovery → user stories** for **' + product + '**, and land the result on the user-story board for human review.',
+		'',
+		url === '' ? null : 'Official entry point: ' + url,
+		focus === '' ? null : 'Focus for this pass: ' + focus,
+		'Output directory: ' + outputDir + ' (relative to the workspace; create it first)',
+		'',
+		'## Step 1 — Produce the two artifacts with the product-discovery-toolkit skill',
+		'If this session has the `product-discovery-toolkit` skill, **load it and follow its three stages** (Discover → Map → Refine) and JSON contracts exactly. Without the skill, follow the checklist below — do not improvise a different format.',
+		'Write both files under ' + outputDir + ' and validate them with the skill’s own validators:',
+		'1. product-research.json — document_type = product_feature_jtbd_user_story_analysis: product facts and version, capability groups, product- and feature-level JTBD, personas, initial stories (US-001…), sources (SRC-xx).',
+		'2. agile-planning.json — document_type = agile_product_planning: impact map, user journeys with stages, story map (backbone + release slices + walking skeleton), themes, epics, refined stories (AS-001… with 3C, INVEST, Given/When/Then criteria and origin_story_ids).',
+		'Rules:',
+		'- Evidence before interpretation: capability claims need an official source; label inferences analyst_hypothesis.',
+		'- Never invent priority, story points, schedules or team commitments — these artifacts deliberately contain none.',
+		'- Every refined story needs title, card.statement, conversation, confirmation.acceptance_criteria (Given/When/Then), invest_assessment, readiness_state and origin_story_ids.',
+		'- Stable, traceable IDs: AS-xxx points back to US-xxx; epics/themes/journeys/features/sources keep their own prefixes.',
+		'',
+		'## Step 2 — Import straight onto the board (call the tool, do not just print)',
+		'Query `story_board_query {view:"products"}` first so you do not create a duplicate product. Then:',
+		'1. `story_board_import { artifactPath: "' + outputDir + '/product-research.json", productName: "' + product + '" }`',
+		'   → research, personas, capabilities, sources, and discovery-stage stories (kept in the product backlog).',
+		'2. `story_board_import { artifactPath: "' + outputDir + '/agile-planning.json", projectName: "' + product + ' planning" }`',
+		'   → impact map, journeys, story map, themes, epics, refined stories; each release slice becomes a release board with its stories committed to it.',
+		'3. If the artifact product name differs from step 1, align with productName / projectName. Re-importing is idempotent.',
+		'',
+		'## Step 3 — Report, and put the human in the reviewer’s seat',
+		'In 4 lines or fewer: what product/project you created, how many discovery vs refined stories, how many themes/epics/slices, and how many stories await review.',
+		'Then tell me to open the "User Story Board" panel → "Review" tab and approve/return each item. Only approved stories pass the Definition-of-Ready gate. **Do not bulk-approve on my behalf** — review is the product manager’s job.'
+	].filter((line) => line !== null);
+}

@@ -24,6 +24,8 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
+import { PLANNING_ARTIFACT, RESEARCH_ARTIFACT, planOf } from './artifact.js';
+
 /** The five fixed workflow states, in board order. */
 export const STATUSES = Object.freeze([
   { id: 'backlog', label: '待办', labelEn: 'Backlog', wip: null, tone: 'neutral' },
@@ -39,8 +41,31 @@ export const PRIORITIES = Object.freeze(['P0', 'P1', 'P2', 'P3']);
 export const PRIORITY_RANK = Object.freeze({ P0: 0, P1: 1, P2: 2, P3: 3 });
 export const PRODUCT_COLORS = Object.freeze(['blue', 'green', 'amber', 'red', 'slate']);
 
+/**
+ * Every story exists on one axis of the product-discovery chain:
+ * `discovery` stories come from a research artifact (the initial US-xxx
+ * list), `delivery` stories are the refined, reviewable, board-eligible ones.
+ * Only delivery stories are committed to a board.
+ */
+export const STORY_STAGES = Object.freeze(['discovery', 'delivery']);
+
+/** Review workflow shared by stories, epics and themes. */
+export const REVIEW_STATUSES = Object.freeze(['draft', 'needs_review', 'changes_requested', 'approved']);
+
+/** Refinement ladder for a story. */
+export const READINESS_STATES = Object.freeze(['draft', 'needs_conversation', 'refined', 'ready_for_development']);
+
+/** Epic decomposition state. */
+export const EPIC_DECOMPOSITION = Object.freeze(['not_decomposed', 'partially_decomposed', 'decomposed']);
+
+/** INVEST dimension states (the skill's qualitative vocabulary). */
+export const INVEST_STATUSES = Object.freeze(['pass', 'needs_discussion', 'fail', 'not_assessed']);
+
+/** INVEST overall verdicts (schema vocabulary). */
+export const INVEST_OVERALL = Object.freeze(['ready', 'needs_refinement', 'blocked', 'not_assessed']);
+
 /** Schema version of the persisted document. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Cap on the activity feed kept in the document. */
 const MAX_ACTIVITY = 80;
@@ -133,7 +158,246 @@ function productCodeOf(source) {
 	return fields;
 }
 
-/** Normalize acceptance criteria into `{ id, text, done }` rows. */
+/** Normalize an artifact ref (`P-01`, `F-02`, `AS-001`, `SRC-03`, …). */
+export function normalizeRef(value, max = 32) {
+	return textOf(value, max).toUpperCase().replace(/[^A-Z0-9-]+/g, '-');
+}
+
+/** Normalize a list of refs, dropping blanks and duplicates. */
+export function normalizeRefs(value, max = 60) {
+	const raw = Array.isArray(value) ? value : [];
+	const seen = new Set();
+	const out = [];
+	for (const entry of raw) {
+		const ref = normalizeRef(entry);
+		if (ref === '' || seen.has(ref) === true) continue;
+		seen.add(ref);
+		out.push(ref);
+		if (out.length >= max) break;
+	}
+	return out;
+}
+
+/** Normalize a bounded list of short strings. */
+export function normalizeLines(value, max = 24, maxLength = 600) {
+	const raw = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\r?\n/) : [];
+	const out = [];
+	for (const entry of raw) {
+		const clean = textOf(entry, maxLength).replace(/^[-*•]\s*/, '');
+		if (clean === '') continue;
+		out.push(clean);
+		if (out.length >= max) break;
+	}
+	return out;
+}
+
+/** Normalize the three-part Connextra sentence carried by a card. */
+export function normalizeCard(value) {
+	const source = isObject(value) ? value : {};
+	return {
+		asA: textOf(source.asA ?? source.role ?? source.as_a, 200),
+		iWant: textOf(source.iWant ?? source.want ?? source.i_want, 600),
+		soThat: textOf(source.soThat ?? source.value ?? source.benefit ?? source.so_that, 600)
+	};
+}
+
+/** Normalize an INVEST assessment (a bare status string is accepted). */
+function normalizeInvestDimension(value) {
+	if (typeof value === 'string') {
+		const clean = value.trim().toLowerCase();
+		return { status: INVEST_STATUSES.includes(clean) === true ? clean : 'not_assessed', rationale: '' };
+	}
+	const source = isObject(value) ? value : {};
+	const clean = textOf(source.status, 40).toLowerCase();
+	return {
+		status: INVEST_STATUSES.includes(clean) === true ? clean : 'not_assessed',
+		rationale: textOf(source.rationale, 600)
+	};
+}
+
+/** Normalize the whole INVEST block; `null` when the artifact had none. */
+/** The overall verdict has its own enum; map the artifact drift onto it. */
+function normalizeInvestOverall(value) {
+	const source = isObject(value) ? value : { status: value };
+	const status = textOf(source.status ?? value, 40).toLowerCase();
+	const alias = {
+		ready: 'ready',
+		pass: 'ready',
+		needs_refinement: 'needs_refinement',
+		needs_discussion: 'needs_refinement',
+		fail: 'needs_refinement',
+		blocked: 'blocked',
+		not_assessed: 'not_assessed'
+	};
+	return { status: alias[status] ?? 'not_assessed', rationale: textOf(source.rationale, 600) };
+}
+
+export function normalizeInvest(value) {
+	if (isObject(value) !== true) return null;
+	const source = value;
+	const overall = normalizeInvestOverall(isObject(source.overall) ? source.overall : source.overall_status ?? source.overall);
+	return {
+		independent: normalizeInvestDimension(source.independent),
+		negotiable: normalizeInvestDimension(source.negotiable),
+		valuable: normalizeInvestDimension(source.valuable),
+		estimable: normalizeInvestDimension(source.estimable),
+		small: normalizeInvestDimension(source.small),
+		testable: normalizeInvestDimension(source.testable),
+		overall
+	};
+}
+
+/** Normalize the review record shared by stories, epics and themes. */
+export function normalizeReview(value, fallback = 'needs_review') {
+	const source = isObject(value) ? value : {};
+	const status = textOf(source.status, 40).toLowerCase();
+	return {
+		status: REVIEW_STATUSES.includes(status) === true ? status : fallback,
+		reviewer: textOf(source.reviewer, 80),
+		reviewedAt: textOf(source.reviewedAt ?? source.reviewed_at, 40),
+		note: textOf(source.note, 1000)
+	};
+}
+
+/** Normalize a story's Card / Conversation / Confirmation detail. */
+export function normalizeConversation(value) {
+	const source = isObject(value) ? value : {};
+	return {
+		context: textOf(source.context, 1600),
+		businessRules: normalizeLines(source.businessRules ?? source.business_rules, 20),
+		edgeCases: normalizeLines(source.edgeCases ?? source.edge_cases, 20),
+		assumptions: normalizeLines(source.assumptions, 20),
+		openQuestions: normalizeLines(source.openQuestions ?? source.open_questions, 20),
+		dependencyNotes: normalizeLines(source.dependencyNotes ?? source.dependency_notes, 20)
+	};
+}
+
+/** Normalize the planning context stored on a project. */
+export function normalizePlanning(value) {
+	const source = isObject(value) ? value : {};
+	return {
+		mode: textOf(source.mode, 60),
+		objective: textOf(source.objective, 2000),
+		scope: textOf(source.scope, 2000),
+		asOf: textOf(source.asOf ?? source.as_of, 40),
+		researchArtifact: textOf(source.researchArtifact ?? source.research_artifact, 160),
+		assumptions: normalizeLines(source.assumptions, 20, 1200),
+		exclusions: normalizeLines(source.exclusions, 20, 1200)
+	};
+}
+
+/** Normalize an impact-map actor (`ACT-01`). */
+export function normalizeActor(value) {
+	const source = isObject(value) ? value : {};
+	return {
+		ref: normalizeRef(source.ref ?? source.id),
+		name: textOf(source.name, 120),
+		context: textOf(source.context, 600),
+		sourcePersonaRef: normalizeRef(source.sourcePersonaRef ?? source.source_persona_id),
+		sourceRefs: normalizeRefs(source.sourceRefs ?? source.source_ids)
+	};
+}
+
+/** Normalize the impact map (goal → impacts → deliverables). */
+export function normalizeImpactMap(value) {
+	if (isObject(value) !== true) return null;
+	const source = value;
+	const goal = isObject(source.goal) ? source.goal : {};
+	const normalizedGoal = {
+		statement: textOf(goal.statement, 1600),
+		basis: textOf(goal.basis, 60),
+		metric: textOf(goal.metric, 800),
+		target: textOf(goal.target, 800),
+		sourceRefs: normalizeRefs(goal.sourceRefs ?? goal.source_ids)
+	};
+	if (normalizedGoal.statement === '' && Array.isArray(source.impacts) !== true) return null;
+	return {
+		goal: normalizedGoal,
+		impacts: (Array.isArray(source.impacts) ? source.impacts : []).filter(isObject).map((impact) => ({
+			ref: normalizeRef(impact.ref ?? impact.id),
+			actorRef: normalizeRef(impact.actorRef ?? impact.actor_id),
+			behaviorChange: textOf(impact.behaviorChange ?? impact.behavior_change, 1200),
+			rationale: textOf(impact.rationale, 1200),
+			basis: textOf(impact.basis, 60),
+			sourceRefs: normalizeRefs(impact.sourceRefs ?? impact.source_ids)
+		})).filter((impact) => impact.ref !== ''),
+		deliverables: (Array.isArray(source.deliverables) ? source.deliverables : []).filter(isObject).map((deliverable) => ({
+			ref: normalizeRef(deliverable.ref ?? deliverable.id),
+			impactRef: normalizeRef(deliverable.impactRef ?? deliverable.impact_id),
+			description: textOf(deliverable.description, 1200),
+			featureRefs: normalizeRefs(deliverable.featureRefs ?? deliverable.source_feature_ids),
+			storyRefs: normalizeRefs(deliverable.storyRefs ?? deliverable.story_ids)
+		})).filter((deliverable) => deliverable.ref !== '')
+	};
+}
+
+/** Normalize one journey with its ordered stages. */
+export function normalizeJourney(value) {
+	const source = isObject(value) ? value : {};
+	return {
+		ref: normalizeRef(source.ref ?? source.id),
+		personaRef: normalizeRef(source.personaRef ?? source.persona_id),
+		jobStatement: textOf(source.jobStatement ?? source.job_statement, 1200),
+		scenario: textOf(source.scenario, 1200),
+		entryTrigger: textOf(source.entryTrigger ?? source.entry_trigger, 800),
+		exitOutcome: textOf(source.exitOutcome ?? source.exit_outcome, 800),
+		stages: (Array.isArray(source.stages) ? source.stages : []).filter(isObject).map((stage) => ({
+			ref: normalizeRef(stage.ref ?? stage.id),
+			name: textOf(stage.name, 120),
+			order: Number.isFinite(Number(stage.order)) ? Math.max(1, Math.trunc(Number(stage.order))) : 1,
+			userGoal: textOf(stage.userGoal ?? stage.user_goal, 400),
+			userActions: normalizeLines(stage.userActions ?? stage.user_actions, 12),
+			touchpoints: normalizeLines(stage.touchpoints, 12),
+			painPoints: normalizeLines(stage.painPoints ?? stage.pain_points, 12),
+			opportunities: normalizeLines(stage.opportunities, 12)
+		})).sort((left, right) => left.order - right.order)
+	};
+}
+
+/** Normalize a story map: backbone + release slices + walking skeleton. */
+export function normalizeStoryMap(value) {
+	const source = isObject(value) ? value : {};
+	const skeleton = isObject(source.walkingSkeleton) ? source.walkingSkeleton : null;
+	return {
+		ref: normalizeRef(source.ref ?? source.id),
+		journeyRef: normalizeRef(source.journeyRef ?? source.journey_id),
+		backbone: (Array.isArray(source.backbone) ? source.backbone : []).filter(isObject).map((activity) => ({
+			ref: normalizeRef(activity.ref ?? activity.id, 32),
+			name: textOf(activity.name, 160),
+			order: Number.isFinite(Number(activity.order)) ? Math.max(1, Math.trunc(Number(activity.order))) : 1,
+			stageRefs: normalizeRefs(activity.stageRefs ?? activity.journey_stage_ids),
+			tasks: (Array.isArray(activity.tasks) ? activity.tasks : []).filter(isObject).map((task) => ({
+				ref: normalizeRef(task.ref ?? task.id, 32),
+				name: textOf(task.name, 200),
+				order: Number.isFinite(Number(task.order)) ? Math.max(1, Math.trunc(Number(task.order))) : 1,
+				storyRefs: normalizeRefs(task.storyRefs ?? task.story_ids)
+			})).sort((left, right) => left.order - right.order)
+		})).sort((left, right) => left.order - right.order),
+		releaseSlices: (Array.isArray(source.releaseSlices) ? source.releaseSlices : []).filter(isObject).map((slice) => ({
+			ref: normalizeRef(slice.ref ?? slice.id),
+			name: textOf(slice.name, 160),
+			sequence: Number.isFinite(Number(slice.sequence)) ? Math.max(1, Math.trunc(Number(slice.sequence))) : 1,
+			intent: textOf(slice.intent, 800),
+			userOutcome: textOf(slice.userOutcome ?? slice.user_outcome, 800),
+			includedStoryRefs: normalizeRefs(slice.includedStoryRefs ?? slice.included_story_ids),
+			excludedScope: normalizeLines(slice.excludedScope ?? slice.excluded_scope, 20),
+			basis: textOf(slice.basis, 80)
+		})).sort((left, right) => left.sequence - right.sequence),
+		walkingSkeleton: skeleton === null ? null : {
+			releaseSliceRef: normalizeRef(skeleton.releaseSliceRef ?? skeleton.release_slice_id),
+			userOutcome: textOf(skeleton.userOutcome ?? skeleton.user_outcome, 800),
+			validationGoal: textOf(skeleton.validationGoal ?? skeleton.validation_goal, 800),
+			steps: (Array.isArray(skeleton.steps) ? skeleton.steps : Array.isArray(skeleton.end_to_end_steps) ? skeleton.end_to_end_steps : []).filter(isObject).map((step) => ({
+				order: Number.isFinite(Number(step.order)) ? Math.max(1, Math.trunc(Number(step.order))) : 1,
+				userVisibleStep: textOf(step.userVisibleStep ?? step.user_visible_step, 400),
+				storyRef: normalizeRef(step.storyRef ?? step.story_id)
+			})).sort((left, right) => left.order - right.order),
+			excludedScope: normalizeLines(skeleton.excludedScope ?? skeleton.excluded_scope, 20)
+		}
+	};
+}
+
+/** Normalize acceptance criteria into `{ id, scenario, given, when, then, text, done }`. */
 export function normalizeAcceptance(value) {
 	const raw = Array.isArray(value)
 		? value
@@ -143,13 +407,27 @@ export function normalizeAcceptance(value) {
 	const criteria = [];
 	for (const entry of raw) {
 		if (criteria.length >= 30) break;
-		const source = typeof entry === 'string' ? entry : entry?.text;
-		const text = textOf(source, 400).replace(/^[-*•]\s*/, '').replace(/^\d+[.)]\s*/, '');
-		if (text === '') continue;
+		const source = typeof entry === 'string' ? entry : isObject(entry) ? entry : undefined;
+		if (source === undefined) continue;
+		const scenario = textOf(source.scenario, 300);
+		const given = textOf(source.given, 600);
+		const when = textOf(source.when, 600);
+		const then = textOf(source.then, 600);
+		const structured = given !== '' || when !== '' || then !== '';
+		const text = structured
+			? [given === '' ? '' : `Given ${given}`, when === '' ? '' : `When ${when}`, then === '' ? '' : `Then ${then}`].filter((part) => part !== '').join(' ')
+			: textOf(typeof source === 'string' ? source : source.text, 600)
+				.replace(/^[-*•]\s*/, '')
+				.replace(/^\d+[.)]\s*/, '');
+		if (text === '' && scenario === '') continue;
 		criteria.push({
-			id: isObject(entry) && typeof entry.id === 'string' && entry.id !== '' ? entry.id : newId('ac'),
-			text,
-			done: isObject(entry) && entry.done === true
+			id: isObject(source) && typeof source.id === 'string' && source.id !== '' ? source.id : newId('ac'),
+			scenario,
+			given,
+			when,
+			then,
+			text: text === '' ? scenario : text,
+			done: isObject(source) && (source.done === true || source.status === 'done')
 		});
 	}
 	return criteria;
@@ -231,12 +509,32 @@ function uniqueKey(list, candidate) {
 	return `${candidate}-${String(index)}`;
 }
 
-/** Normalize a story key to `US-01`; returns undefined for non-story keys. */
+/** Split a story key into `{ prefix, number }`; null when it is not a key. */
+export function storyKeyParts(value) {
+	const match = /^([A-Z]{1,3})[\s-_]?(\d{1,4})$/i.exec(String(value ?? '').trim());
+	if (match === null) return null;
+	return { prefix: match[1].toUpperCase(), number: Number(match[2]) };
+}
+
+/** Compare two keys regardless of zero padding (`US-3` = `US-003`). */
+export function sameStoryKey(left, right) {
+	const a = storyKeyParts(left);
+	const b = storyKeyParts(right);
+	return a !== null && b !== null && a.prefix === b.prefix && a.number === b.number;
+}
+
+/** Normalize a story key to the compact `US-01` form; undefined for non-story keys. */
 export function normalizeStoryKey(value) {
-	if (typeof value !== 'string') return undefined;
-	const match = /US[\s-_]?(\d{1,4})/i.exec(value);
-	if (match === null) return undefined;
-	return `US-${match[1].padStart(2, '0')}`;
+	const parts = storyKeyParts(value);
+	if (parts === null || parts.prefix !== 'US') return undefined;
+	return `US-${String(parts.number).padStart(2, '0')}`;
+}
+
+/** A canonical key for an imported story: keep the artifact ref (`AS-001`) as-is. */
+export function keyFromRef(ref) {
+	const parts = storyKeyParts(ref);
+	if (parts === null) return normalizeStoryKey(ref);
+	return `${parts.prefix}-${String(parts.number).padStart(3, '0')}`;
 }
 
 /** The next `US-nn` key for a project. */
@@ -248,6 +546,17 @@ function nextStoryKey(state, projectId) {
 		if (match !== null) highest = Math.max(highest, Number(match[1]));
 	}
 	return `US-${String(highest + 1).padStart(2, '0')}`;
+}
+
+/** The next artifact-style ref (`P-01`, `F-02`, `EP-03`) for a collection. */
+function nextRef(list, prefix) {
+	let highest = 0;
+	for (const entry of list) {
+		const parts = /^([A-Z]+)-(\d+)$/.exec(String(entry.ref ?? ''));
+		if (parts === null || parts[1] !== prefix) continue;
+		highest = Math.max(highest, Number(parts[2]));
+	}
+	return `${prefix}-${String(highest + 1).padStart(2, '0')}`;
 }
 
 /** Effective WIP limit of one status on a board (`null` means unlimited). */
@@ -290,12 +599,49 @@ export function wipWarnings(state, boardId) {
 		}));
 }
 
+/**
+ * Advisory gate for one story: WIP breaches plus the two Definition-of-Ready
+ * gaps that make a committed story un-reviewable. Both stay warnings — the
+ * board never silently refuses a move — but they are impossible to miss.
+ */
+export function storyWarnings(state, story) {
+	const warnings = story.boardId === null ? [] : wipWarnings(state, story.boardId);
+	if (story.stage === 'delivery' && ['todo', 'in_progress', 'verify', 'done'].includes(story.status) === true) {
+		if (story.review?.status !== 'approved') {
+			warnings.push({
+				code: 'not_approved',
+				storyId: story.id,
+				key: story.key,
+				status: story.review?.status ?? 'needs_review',
+				message: `${story.key} 尚未通过评审（${story.review?.status ?? 'needs_review'}）：按 DoR 应先评审再进入「${STATUS_BY_ID[story.status]?.label ?? story.status}」`
+			});
+		}
+		if (story.acceptanceCriteria.length === 0) {
+			warnings.push({
+				code: 'missing_ac',
+				storyId: story.id,
+				key: story.key,
+				message: `${story.key} 没有验收标准，无法验收`
+			});
+		}
+	}
+	return warnings;
+}
+
 /** Empty document. */
 export function emptyState() {
 	return {
 		schemaVersion: SCHEMA_VERSION,
 		products: [],
+		sources: [],
+		personas: [],
+		features: [],
+		insights: [],
 		projects: [],
+		journeys: [],
+		storyMaps: [],
+		themes: [],
+		epics: [],
 		boards: [],
 		stories: [],
 		activity: []
@@ -314,9 +660,89 @@ export function normalizeState(raw) {
 		color: PRODUCT_COLORS.includes(entry.color) ? entry.color : 'blue',
 		repoUrl: normalizeRepoUrl(isObject(entry.repo) ? entry.repo.url : entry.repoUrl ?? entry.repository ?? entry.repo),
 		localPath: normalizeLocalPath(entry.localPath ?? entry.homePath ?? entry.projectHome ?? entry.localProjectHome),
+		positioning: textOf(entry.positioning, 1600),
+		publisher: textOf(entry.publisher, 160),
+		platform: textOf(entry.platform, 240),
+		currentVersion: textOf(entry.currentVersion, 80),
+		versionReleasedAt: textOf(entry.versionReleasedAt, 40),
+		researchAsOf: textOf(entry.researchAsOf, 40),
+		homepage: normalizeRepoUrl(entry.homepage),
+		researchNotes: {
+			scope: textOf(entry.researchNotes?.scope, 1200),
+			versionInterpretation: textOf(entry.researchNotes?.versionInterpretation, 1200),
+			featureAccessCaveat: textOf(entry.researchNotes?.featureAccessCaveat, 1200),
+			analysisMethod: textOf(entry.researchNotes?.analysisMethod, 1200),
+			notInScope: normalizeLines(entry.researchNotes?.notInScope, 20)
+		},
+		productJtbd: {
+			coreJob: textOf(entry.productJtbd?.coreJob, 1200),
+			functionalJobs: normalizeLines(entry.productJtbd?.functionalJobs, 16),
+			emotionalJobs: normalizeLines(entry.productJtbd?.emotionalJobs, 16),
+			socialJobs: normalizeLines(entry.productJtbd?.socialJobs, 16),
+			strategyHypothesis: textOf(entry.productJtbd?.strategyHypothesis, 2000)
+		},
 		createdAt: textOf(entry.createdAt, 40),
 		updatedAt: textOf(entry.updatedAt, 40)
 	})).filter((entry) => entry.id !== '' && entry.name !== '');
+	if (Array.isArray(raw.sources) === true) state.sources = raw.sources.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('src'),
+		productId: textOf(entry.productId, 40),
+		ref: normalizeRef(entry.ref ?? entry.sourceRef),
+		title: textOf(entry.title, 300),
+		url: textOf(entry.url, 400),
+		publisher: textOf(entry.publisher, 160),
+		publishedAt: textOf(entry.publishedAt, 40),
+		usedFor: textOf(entry.usedFor, 600),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.ref !== '');
+	if (Array.isArray(raw.personas) === true) state.personas = raw.personas.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('prs'),
+		productId: textOf(entry.productId, 40),
+		ref: normalizeRef(entry.ref),
+		name: textOf(entry.name, 120),
+		context: textOf(entry.context, 600),
+		goals: normalizeLines(entry.goals, 12),
+		painPoints: normalizeLines(entry.painPoints, 12),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.ref !== '' && entry.name !== '');
+	if (Array.isArray(raw.features) === true) state.features = raw.features.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('ftr'),
+		productId: textOf(entry.productId, 40),
+		ref: normalizeRef(entry.ref),
+		category: textOf(entry.category, 80),
+		name: textOf(entry.name, 120),
+		tier: textOf(entry.tier, 60),
+		tierNote: textOf(entry.tierNote, 400),
+		capability: textOf(entry.capability, 2000),
+		userTrigger: textOf(entry.userTrigger, 600),
+		userPain: textOf(entry.userPain, 800),
+		jtbd: {
+			when: textOf(entry.jtbd?.when, 400),
+			iWantTo: textOf(entry.jtbd?.iWantTo, 400),
+			soICan: textOf(entry.jtbd?.soICan, 400),
+			functionalJob: textOf(entry.jtbd?.functionalJob, 400),
+			emotionalJob: textOf(entry.jtbd?.emotionalJob, 400),
+			socialJob: textOf(entry.jtbd?.socialJob, 400)
+		},
+		productMotivation: textOf(entry.productMotivation, 800),
+		userMotivation: textOf(entry.userMotivation, 800),
+		productGoal: textOf(entry.productGoal, 400),
+		designPrinciples: normalizeLines(entry.designPrinciples, 12),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.ref !== '' && entry.name !== '');
+	if (Array.isArray(raw.insights) === true) state.insights = raw.insights.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('ins'),
+		productId: textOf(entry.productId, 40),
+		ref: normalizeRef(entry.ref),
+		insight: textOf(entry.insight, 1200),
+		evidence: textOf(entry.evidence, 1600),
+		productImplication: textOf(entry.productImplication, 1200),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.ref !== '');
 	if (Array.isArray(raw.projects) === true) state.projects = raw.projects.filter(isObject).map((entry) => ({
 		id: typeof entry.id === 'string' ? entry.id : newId('prj'),
 		productId: textOf(entry.productId, 40),
@@ -327,9 +753,50 @@ export function normalizeState(raw) {
 		startDate: textOf(entry.startDate, 20),
 		endDate: textOf(entry.endDate, 20),
 		status: entry.status === 'closed' ? 'closed' : 'active',
+		planning: normalizePlanning(entry.planning),
+		actors: (Array.isArray(entry.actors) ? entry.actors : []).filter(isObject).map(normalizeActor).filter((actor) => actor.ref !== ''),
+		impactMap: normalizeImpactMap(entry.impactMap),
 		createdAt: textOf(entry.createdAt, 40),
 		updatedAt: textOf(entry.updatedAt, 40)
 	})).filter((entry) => entry.name !== '');
+	if (Array.isArray(raw.journeys) === true) state.journeys = raw.journeys.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('jrn'),
+		projectId: textOf(entry.projectId, 40),
+		...normalizeJourney(entry),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.ref !== '');
+	if (Array.isArray(raw.storyMaps) === true) state.storyMaps = raw.storyMaps.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('map'),
+		projectId: textOf(entry.projectId, 40),
+		...normalizeStoryMap(entry),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.ref !== '');
+	if (Array.isArray(raw.themes) === true) state.themes = raw.themes.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('thm'),
+		projectId: textOf(entry.projectId, 40),
+		ref: normalizeRef(entry.ref),
+		name: textOf(entry.name, 160),
+		rationale: textOf(entry.rationale, 800),
+		review: normalizeReview(entry.review, 'needs_review'),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.name !== '');
+	if (Array.isArray(raw.epics) === true) state.epics = raw.epics.filter(isObject).map((entry) => ({
+		id: typeof entry.id === 'string' ? entry.id : newId('epc'),
+		projectId: textOf(entry.projectId, 40),
+		ref: normalizeRef(entry.ref),
+		title: textOf(entry.title, 200),
+		desiredOutcome: textOf(entry.desiredOutcome, 1200),
+		themeRef: normalizeRef(entry.themeRef),
+		childStoryRefs: normalizeRefs(entry.childStoryRefs),
+		decompositionStatus: EPIC_DECOMPOSITION.includes(entry.decompositionStatus) ? entry.decompositionStatus : 'not_decomposed',
+		decompositionNote: textOf(entry.decompositionNote, 1200),
+		review: normalizeReview(entry.review, 'needs_review'),
+		createdAt: textOf(entry.createdAt, 40),
+		updatedAt: textOf(entry.updatedAt, 40)
+	})).filter((entry) => entry.title !== '');
 	if (Array.isArray(raw.boards) === true) state.boards = raw.boards.filter(isObject).map((entry) => ({
 		id: typeof entry.id === 'string' ? entry.id : newId('brd'),
 		projectId: textOf(entry.projectId, 40),
@@ -338,6 +805,8 @@ export function normalizeState(raw) {
 		startDate: textOf(entry.startDate, 20),
 		endDate: textOf(entry.endDate, 20),
 		status: entry.status === 'closed' ? 'closed' : 'active',
+		kind: entry.kind === 'release' ? 'release' : entry.kind === 'flow' ? 'flow' : 'iteration',
+		releaseRef: normalizeRef(entry.releaseRef),
 		wip: isObject(entry.wip) ? entry.wip : {},
 		createdAt: textOf(entry.createdAt, 40),
 		updatedAt: textOf(entry.updatedAt, 40)
@@ -346,18 +815,38 @@ export function normalizeState(raw) {
 		id: typeof entry.id === 'string' ? entry.id : newId('us'),
 		projectId: textOf(entry.projectId, 40),
 		boardId: typeof entry.boardId === 'string' && entry.boardId !== '' ? entry.boardId : null,
-		key: normalizeStoryKey(entry.key) ?? normalizeStoryKey(entry.id) ?? 'US-00',
+		key: normalizeRef(entry.key) || normalizeStoryKey(entry.id) || 'US-00',
+		ref: normalizeRef(entry.ref),
+		stage: STORY_STAGES.includes(entry.stage) ? entry.stage : 'delivery',
+		format: entry.format === 'job_story' ? 'job_story' : 'user_story',
 		title: textOf(entry.title, 200),
 		asA: textOf(entry.asA, 200),
-		iWant: textOf(entry.iWant, 400),
-		soThat: textOf(entry.soThat, 400),
+		iWant: textOf(entry.iWant, 600),
+		soThat: textOf(entry.soThat, 600),
+		statement: textOf(entry.statement, 1200),
 		acceptanceCriteria: normalizeAcceptance(entry.acceptanceCriteria),
-		priority: priorityOf(entry.priority) ?? 'P2',
+		priority: priorityOf(entry.priority) ?? null,
 		estimate: estimateOf(entry.estimate),
 		assignee: textOf(entry.assignee, 60),
 		epic: textOf(entry.epic, 100),
+		epicRef: normalizeRef(entry.epicRef),
+		themeRef: normalizeRef(entry.themeRef),
+		releaseRef: normalizeRef(entry.releaseRef),
+		personaRef: normalizeRef(entry.personaRef),
+		featureRefs: normalizeRefs(entry.featureRefs),
+		sourceRefs: normalizeRefs(entry.sourceRefs),
+		originRefs: normalizeRefs(entry.originRefs),
+		journeyRef: normalizeRef(entry.journeyRef),
+		stageRef: normalizeRef(entry.stageRef),
+		activityRef: normalizeRef(entry.activityRef),
+		taskRef: normalizeRef(entry.taskRef),
+		evidenceBasis: textOf(entry.evidenceBasis, 60),
+		conversation: normalizeConversation(entry.conversation),
+		invest: normalizeInvest(entry.invest),
+		readiness: READINESS_STATES.includes(entry.readiness) ? entry.readiness : 'draft',
+		review: normalizeReview(entry.review, 'needs_review'),
 		tags: normalizeTags(entry.tags),
-		status: statusOf(entry.status) ?? 'backlog',
+		status: statusOf(entry.status) ?? (entry.stage === 'discovery' ? 'backlog' : 'backlog'),
 		blocked: entry.blocked === true,
 		blockedReason: textOf(entry.blockedReason, 300),
 		rank: typeof entry.rank === 'number' && Number.isFinite(entry.rank) ? entry.rank : 0,
@@ -374,6 +863,30 @@ export function normalizeState(raw) {
 	return state;
 }
 
+/** The empty research block every product carries (`null` is never expected). */
+function productResearchFields() {
+	return {
+		positioning: '',
+		publisher: '',
+		platform: '',
+		currentVersion: '',
+		versionReleasedAt: '',
+		researchAsOf: '',
+		homepage: '',
+		researchNotes: { scope: '', versionInterpretation: '', featureAccessCaveat: '', analysisMethod: '', notInScope: [] },
+		productJtbd: { coreJob: '', functionalJobs: [], emotionalJobs: [], socialJobs: [], strategyHypothesis: '' }
+	};
+}
+
+/** The empty planning block every project carries. */
+function projectPlanningFields() {
+	return {
+		planning: { mode: '', objective: '', scope: '', asOf: '', researchArtifact: '', assumptions: [], exclusions: [] },
+		actors: [],
+		impactMap: null
+	};
+}
+
 /** Append one activity row, trimming the oldest entries. */
 function recordActivity(state, kind, label, refs = {}, at) {
 	state.activity.push({ id: newId('ev'), at, kind, label: textOf(label, 200), refs });
@@ -386,6 +899,35 @@ function mustFind(list, id, label) {
 	const found = list.find((entry) => entry.id === id);
 	if (found === undefined) throw new BadInput(`${label} 不存在：${id}`, 'not_found');
 	return found;
+}
+
+/** Resolve a story by id, key (`US-07`) or artifact ref (`AS-003`). */
+function storyOfInput(state, body) {
+	const id = body.id ?? body.storyId;
+	if (typeof id === 'string' && id !== '') return mustFind(state.stories, id, '故事');
+	const key = body.key ?? body.ref;
+	if (typeof key === 'string' && key !== '') {
+		const normalized = normalizeRef(key);
+		const found = state.stories.find((entry) => sameStoryKey(entry.key, key) || (entry.ref !== '' && entry.ref === normalized));
+		if (found !== undefined) return found;
+		throw new BadInput(`故事不存在：${key}`, 'not_found');
+	}
+	throw new BadInput('需要故事 id、key 或 ref');
+}
+
+/** Build the review record for one approve / request-changes / reset decision. */
+function reviewedRecord(previous, decision, body, at) {
+	const base = normalizeReview(previous, 'needs_review');
+	if (decision === 'approve' || decision === 'approved') {
+		return { status: 'approved', reviewer: textOf(body.reviewer, 80) || base.reviewer, reviewedAt: at, note: textOf(body.note, 1000) || base.note };
+	}
+	if (decision === 'request_changes' || decision === 'changes_requested') {
+		return { status: 'changes_requested', reviewer: textOf(body.reviewer, 80) || base.reviewer, reviewedAt: at, note: textOf(body.note, 1000) };
+	}
+	if (decision === 'reset' || decision === 'needs_review' || decision === 'reopen') {
+		return { status: 'needs_review', reviewer: '', reviewedAt: '', note: textOf(body.note, 1000) };
+	}
+	throw new BadInput(`未知评审决定：${String(decision)}（用 approve / request_changes / reset）`);
 }
 
 /** The project that owns a story, or throws. */
@@ -422,26 +964,53 @@ function buildStory(state, input, defaults, clock) {
 	const boardId = requestedBoard === undefined || requestedBoard === '' ? null : requestedBoard;
 	boardInProject(state, boardId, projectId);
 	const title = requireText(input.title ?? input.name, '故事标题', 200);
+	const stage = STORY_STAGES.includes(input.stage) ? input.stage : defaults.stage ?? 'delivery';
 	const status = statusOf(input.status) ?? defaults.status ?? (boardId === null ? 'backlog' : 'todo');
-	const providedKey = normalizeStoryKey(input.key);
-	if (providedKey !== undefined && state.stories.some((story) => story.projectId === projectId && story.key === providedKey) === true) {
+	const ref = normalizeRef(input.ref ?? input.artifactRef);
+	const providedKey = normalizeRef(input.key) || keyFromRef(ref) || '';
+	if (providedKey !== '' && state.stories.some((story) => story.projectId === projectId && sameStoryKey(story.key, providedKey)) === true) {
 		throw new BadInput(`故事编号已存在：${providedKey}`, 'duplicate_key');
 	}
+	const epicRef = normalizeRef(input.epicRef ?? input.epic_ref);
+	const epic = state.epics.find((entry) => entry.projectId === projectId && entry.ref === epicRef);
+	const card = normalizeCard(input);
 	const at = clock();
 	return {
 		id: newId('us'),
 		projectId: project.id,
 		boardId: boardId ?? null,
-		key: providedKey ?? nextStoryKey(state, projectId),
+		key: providedKey !== '' ? providedKey : nextStoryKey(state, projectId),
+		ref,
+		stage,
+		format: input.format === 'job_story' ? 'job_story' : 'user_story',
 		title,
-		asA: textOf(input.asA ?? input.role, 200),
-		iWant: textOf(input.iWant ?? input.want ?? input.feature, 400),
-		soThat: textOf(input.soThat ?? input.value ?? input.benefit, 400),
+		asA: card.asA || textOf(input.role, 200),
+		iWant: card.iWant || textOf(input.want ?? input.feature, 600),
+		soThat: card.soThat || textOf(input.value ?? input.benefit, 600),
+		statement: textOf(input.statement, 1200),
 		acceptanceCriteria: normalizeAcceptance(input.acceptanceCriteria ?? input.ac ?? input.criteria),
-		priority: priorityOf(input.priority) ?? 'P2',
+		priority: priorityOf(input.priority) ?? null,
 		estimate: estimateOf(input.estimate ?? input.points ?? input.sp),
 		assignee: textOf(input.assignee ?? input.owner, 60),
-		epic: textOf(input.epic, 100),
+		epic: textOf(input.epic, 100) || epic?.title || '',
+		epicRef,
+		themeRef: normalizeRef(input.themeRef ?? input.theme_ref) || epic?.themeRef || '',
+		releaseRef: normalizeRef(input.releaseRef ?? input.release_ref),
+		personaRef: normalizeRef(input.personaRef ?? input.persona_ref ?? input.persona),
+		featureRefs: normalizeRefs(input.featureRefs ?? input.feature_refs ?? input.featureRef ?? input.sourceFeatureIds),
+		sourceRefs: normalizeRefs(input.sourceRefs ?? input.source_refs ?? input.sourceIds),
+		originRefs: normalizeRefs(input.originRefs ?? input.origin_refs ?? input.originStoryIds),
+		journeyRef: normalizeRef(input.journeyRef ?? input.journey_ref),
+		stageRef: normalizeRef(input.stageRef ?? input.stage_ref),
+		activityRef: normalizeRef(input.activityRef ?? input.activity_ref),
+		taskRef: normalizeRef(input.taskRef ?? input.task_ref),
+		evidenceBasis: textOf(input.evidenceBasis ?? input.evidence_basis, 60),
+		conversation: normalizeConversation(input.conversation),
+		invest: normalizeInvest(input.invest ?? input.invest_assessment),
+		readiness: READINESS_STATES.includes(input.readiness ?? input.readiness_state)
+			? input.readiness ?? input.readiness_state
+			: 'draft',
+		review: normalizeReview(input.review ?? (input.reviewStatus === undefined ? undefined : { status: input.reviewStatus }), 'needs_review'),
 		tags: normalizeTags(input.tags),
 		status,
 		blocked: input.blocked === true,
@@ -453,19 +1022,39 @@ function buildStory(state, input, defaults, clock) {
 }
 
 /** Patch one story with the fields a caller is allowed to change. */
-function patchStory(story, patch, clock) {
+function patchStory(state, story, patch, clock) {
 	if (patch.title !== undefined) story.title = requireText(patch.title, '故事标题', 200);
 	if (patch.asA !== undefined) story.asA = textOf(patch.asA, 200);
-	if (patch.iWant !== undefined) story.iWant = textOf(patch.iWant, 400);
-	if (patch.soThat !== undefined) story.soThat = textOf(patch.soThat, 400);
+	if (patch.iWant !== undefined) story.iWant = textOf(patch.iWant, 600);
+	if (patch.soThat !== undefined) story.soThat = textOf(patch.soThat, 600);
+	if (patch.statement !== undefined) story.statement = textOf(patch.statement, 1200);
 	if (patch.acceptanceCriteria !== undefined) story.acceptanceCriteria = normalizeAcceptance(patch.acceptanceCriteria);
-	if (patch.priority !== undefined) story.priority = priorityOf(patch.priority) ?? story.priority;
+	if (patch.priority !== undefined) story.priority = priorityOf(patch.priority) ?? null;
 	if (patch.estimate !== undefined) story.estimate = estimateOf(patch.estimate);
 	if (patch.assignee !== undefined) story.assignee = textOf(patch.assignee, 60);
+	if (patch.epicRef !== undefined) story.epicRef = normalizeRef(patch.epicRef);
 	if (patch.epic !== undefined) story.epic = textOf(patch.epic, 100);
+	if (patch.themeRef !== undefined) story.themeRef = normalizeRef(patch.themeRef);
+	if (patch.releaseRef !== undefined) story.releaseRef = normalizeRef(patch.releaseRef);
+	if (patch.personaRef !== undefined) story.personaRef = normalizeRef(patch.personaRef);
+	if (patch.featureRefs !== undefined) story.featureRefs = normalizeRefs(patch.featureRefs);
+	if (patch.sourceRefs !== undefined) story.sourceRefs = normalizeRefs(patch.sourceRefs);
+	if (patch.originRefs !== undefined) story.originRefs = normalizeRefs(patch.originRefs);
+	if (patch.journeyRef !== undefined) story.journeyRef = normalizeRef(patch.journeyRef);
+	if (patch.stageRef !== undefined) story.stageRef = normalizeRef(patch.stageRef);
+	if (patch.activityRef !== undefined) story.activityRef = normalizeRef(patch.activityRef);
+	if (patch.taskRef !== undefined) story.taskRef = normalizeRef(patch.taskRef);
+	if (patch.evidenceBasis !== undefined) story.evidenceBasis = textOf(patch.evidenceBasis, 60);
+	if (patch.conversation !== undefined) story.conversation = normalizeConversation({ ...story.conversation, ...(isObject(patch.conversation) ? patch.conversation : {}) });
+	if (patch.invest !== undefined) story.invest = normalizeInvest(patch.invest);
+	if (patch.readiness !== undefined) {
+		const readiness = textOf(patch.readiness, 40);
+		if (READINESS_STATES.includes(readiness) === true) story.readiness = readiness;
+	}
 	if (patch.tags !== undefined) story.tags = normalizeTags(patch.tags);
 	if (patch.blocked !== undefined) story.blocked = patch.blocked === true;
 	if (patch.blockedReason !== undefined) story.blockedReason = textOf(patch.blockedReason, 300);
+	if (patch.stage !== undefined && STORY_STAGES.includes(patch.stage) === true) story.stage = patch.stage;
 	if (patch.status !== undefined) {
 		const status = statusOf(patch.status);
 		if (status === undefined) throw new BadInput(`未知状态：${String(patch.status)}`);
@@ -506,24 +1095,46 @@ function moveStory(state, story, input, clock) {
 /** Compute counts used by the overview and by tool responses. */
 export function summarize(state) {
 	const byStatus = Object.fromEntries(STATUS_IDS.map((id) => [id, 0]));
+	const byReview = Object.fromEntries(REVIEW_STATUSES.map((id) => [id, 0]));
 	let points = 0;
 	let blocked = 0;
 	let unassigned = 0;
+	let discovery = 0;
 	for (const story of state.stories) {
 		if (byStatus[story.status] !== undefined) byStatus[story.status] += 1;
+		if (byReview[story.review?.status] !== undefined) byReview[story.review.status] += 1;
 		if (typeof story.estimate === 'number') points += story.estimate;
 		if (story.blocked === true) blocked += 1;
 		if (story.assignee === '') unassigned += 1;
+		if (story.stage === 'discovery') discovery += 1;
 	}
+	const delivery = state.stories.filter((story) => story.stage !== 'discovery');
+	const pending = {
+		stories: state.stories.filter((story) => story.stage === 'delivery' && story.review?.status !== 'approved').length,
+		epics: state.epics.filter((epic) => epic.review?.status !== 'approved').length,
+		themes: state.themes.filter((theme) => theme.review?.status !== 'approved').length
+	};
 	return {
 		counts: {
 			products: state.products.length,
 			projects: state.projects.length,
 			boards: state.boards.length,
 			stories: state.stories.length,
-			points: Math.round(points * 10) / 10
+			delivery: delivery.length,
+			discovery,
+			points: Math.round(points * 10) / 10,
+			personas: state.personas.length,
+			features: state.features.length,
+			sources: state.sources.length,
+			insights: state.insights.length,
+			journeys: state.journeys.length,
+			storyMaps: state.storyMaps.length,
+			themes: state.themes.length,
+			epics: state.epics.length
 		},
 		byStatus,
+		byReview,
+		pending,
 		blocked,
 		unassigned,
 		wip: state.boards.flatMap((board) => boardWip(state, board.id).filter((entry) => entry.exceeded === true).map((entry) => ({
@@ -569,6 +1180,7 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 				color: PRODUCT_COLORS.includes(body.color ?? body.product?.color) ? body.color ?? body.product.color : 'blue',
 				repoUrl: code.repoUrl ?? '',
 				localPath: code.localPath ?? '',
+				...productResearchFields(),
 				createdAt: at,
 				updatedAt: at
 			};
@@ -630,6 +1242,7 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 				startDate: textOf(body.startDate ?? body.project?.startDate, 20),
 				endDate: textOf(body.endDate ?? body.project?.endDate, 20),
 				status: body.status === 'closed' ? 'closed' : 'active',
+				...projectPlanningFields(),
 				createdAt: at,
 				updatedAt: at
 			};
@@ -738,7 +1351,7 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 				boardId: story.boardId,
 				storyId: story.id
 			}, at);
-			const warnings = story.boardId === null ? [] : wipWarnings(state, story.boardId);
+			const warnings = storyWarnings(state, story);
 			return { ok: true, value: { story }, warnings, changed: true };
 		}
 		case 'update_story':
@@ -750,13 +1363,13 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 				boardInProject(state, nextBoardId === null ? null : textOf(nextBoardId, 40), story.projectId);
 				story.boardId = nextBoardId === null ? null : textOf(nextBoardId, 40);
 			}
-			patchStory(story, merged, clock);
+			patchStory(state, story, merged, clock);
 			recordActivity(state, 'story.updated', `${story.key} ${story.title}`, {
 				projectId: story.projectId,
 				boardId: story.boardId,
 				storyId: story.id
 			}, at);
-			const warnings = story.boardId === null ? [] : wipWarnings(state, story.boardId);
+			const warnings = storyWarnings(state, story);
 			return { ok: true, value: { story }, warnings, changed: true };
 		}
 		case 'move_story':
@@ -771,7 +1384,7 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 				from: before,
 				to: story.status
 			}, at);
-			const warnings = story.boardId === null ? [] : wipWarnings(state, story.boardId);
+			const warnings = storyWarnings(state, story);
 			return { ok: true, value: { story, from: before, to: story.status }, warnings, changed: true };
 		}
 		case 'delete_story':
@@ -780,6 +1393,433 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 			state.stories = state.stories.filter((entry) => entry.id !== story.id);
 			recordActivity(state, 'story.deleted', `${story.key} ${story.title}`, {}, at);
 			return { ok: true, value: { deleted: { stories: 1 } }, changed: true };
+		}
+
+		/* ------------------------------------------------- research: personas */
+		case 'create_persona':
+		case 'persona_create': {
+			const product = mustFind(state.products, body.productId ?? body.product?.productId, '产品');
+			const name = requireText(body.name ?? body.persona?.name, '角色名称', 120);
+			const ref = normalizeRef(body.ref ?? body.persona?.ref) || nextRef(state.personas.filter((entry) => entry.productId === product.id), 'P');
+			if (state.personas.some((entry) => entry.productId === product.id && entry.ref === ref) === true) {
+				throw new BadInput(`角色编号已存在：${ref}`, 'duplicate_ref');
+			}
+			const persona = {
+				id: newId('prs'),
+				productId: product.id,
+				ref,
+				name,
+				context: textOf(body.context, 600),
+				goals: normalizeLines(body.goals, 12),
+				painPoints: normalizeLines(body.painPoints ?? body.pain_points, 12),
+				createdAt: at,
+				updatedAt: at
+			};
+			state.personas.push(persona);
+			recordActivity(state, 'persona.created', `${persona.ref} ${persona.name}`, { productId: product.id }, at);
+			return { ok: true, value: { persona }, changed: true };
+		}
+		case 'update_persona':
+		case 'persona_update': {
+			const persona = mustFind(state.personas, body.id, '角色');
+			if (body.name !== undefined) persona.name = requireText(body.name, '角色名称', 120);
+			if (body.ref !== undefined) persona.ref = normalizeRef(body.ref);
+			if (body.context !== undefined) persona.context = textOf(body.context, 600);
+			if (body.goals !== undefined) persona.goals = normalizeLines(body.goals, 12);
+			if (body.painPoints !== undefined || body.pain_points !== undefined) persona.painPoints = normalizeLines(body.painPoints ?? body.pain_points, 12);
+			persona.updatedAt = at;
+			recordActivity(state, 'persona.updated', `${persona.ref} ${persona.name}`, { productId: persona.productId }, at);
+			return { ok: true, value: { persona }, changed: true };
+		}
+		case 'delete_persona':
+		case 'persona_delete': {
+			const persona = mustFind(state.personas, body.id, '角色');
+			state.personas = state.personas.filter((entry) => entry.id !== persona.id);
+			recordActivity(state, 'persona.deleted', `${persona.ref} ${persona.name}`, {}, at);
+			return { ok: true, value: { deleted: { personas: 1 } }, changed: true };
+		}
+
+		/* -------------------------------------------------- research: sources */
+		case 'create_source':
+		case 'source_create': {
+			const product = mustFind(state.products, body.productId ?? body.source?.productId, '产品');
+			const title = requireText(body.title ?? body.source?.title, '来源标题', 300);
+			const ref = normalizeRef(body.ref ?? body.source?.ref) || nextRef(state.sources.filter((entry) => entry.productId === product.id), 'SRC');
+			if (state.sources.some((entry) => entry.productId === product.id && entry.ref === ref) === true) {
+				throw new BadInput(`来源编号已存在：${ref}`, 'duplicate_ref');
+			}
+			const source = {
+				id: newId('src'),
+				productId: product.id,
+				ref,
+				title,
+				url: textOf(body.url, 400),
+				publisher: textOf(body.publisher, 160),
+				publishedAt: textOf(body.publishedAt ?? body.published_at, 40),
+				usedFor: textOf(body.usedFor ?? body.used_for, 600),
+				createdAt: at,
+				updatedAt: at
+			};
+			state.sources.push(source);
+			recordActivity(state, 'source.created', `${source.ref} ${source.title}`, { productId: product.id }, at);
+			return { ok: true, value: { source }, changed: true };
+		}
+		case 'update_source':
+		case 'source_update': {
+			const source = mustFind(state.sources, body.id, '来源');
+			if (body.title !== undefined) source.title = requireText(body.title, '来源标题', 300);
+			if (body.ref !== undefined) source.ref = normalizeRef(body.ref);
+			if (body.url !== undefined) source.url = textOf(body.url, 400);
+			if (body.publisher !== undefined) source.publisher = textOf(body.publisher, 160);
+			if (body.publishedAt !== undefined || body.published_at !== undefined) source.publishedAt = textOf(body.publishedAt ?? body.published_at, 40);
+			if (body.usedFor !== undefined || body.used_for !== undefined) source.usedFor = textOf(body.usedFor ?? body.used_for, 600);
+			source.updatedAt = at;
+			recordActivity(state, 'source.updated', `${source.ref} ${source.title}`, { productId: source.productId }, at);
+			return { ok: true, value: { source }, changed: true };
+		}
+		case 'delete_source':
+		case 'source_delete': {
+			const source = mustFind(state.sources, body.id, '来源');
+			state.sources = state.sources.filter((entry) => entry.id !== source.id);
+			recordActivity(state, 'source.deleted', `${source.ref} ${source.title}`, {}, at);
+			return { ok: true, value: { deleted: { sources: 1 } }, changed: true };
+		}
+
+		/* ------------------------------------------------- research: features */
+		case 'create_feature':
+		case 'feature_create': {
+			const product = mustFind(state.products, body.productId ?? body.feature?.productId, '产品');
+			const name = requireText(body.name ?? body.feature?.name, '能力组名称', 120);
+			const ref = normalizeRef(body.ref ?? body.feature?.ref) || nextRef(state.features.filter((entry) => entry.productId === product.id), 'F');
+			if (state.features.some((entry) => entry.productId === product.id && entry.ref === ref) === true) {
+				throw new BadInput(`能力组编号已存在：${ref}`, 'duplicate_ref');
+			}
+			const feature = {
+				id: newId('ftr'),
+				productId: product.id,
+				ref,
+				category: textOf(body.category, 80),
+				name,
+				tier: textOf(body.tier, 60),
+				tierNote: textOf(body.tierNote ?? body.tier_note, 400),
+				capability: textOf(body.capability, 2000),
+				userTrigger: textOf(body.userTrigger ?? body.user_trigger, 600),
+				userPain: textOf(body.userPain ?? body.user_pain, 800),
+				jtbd: {
+					when: textOf(body.jtbd?.when, 400),
+					iWantTo: textOf(body.jtbd?.iWantTo ?? body.jtbd?.i_want_to, 400),
+					soICan: textOf(body.jtbd?.soICan ?? body.jtbd?.so_i_can, 400),
+					functionalJob: textOf(body.jtbd?.functionalJob ?? body.jtbd?.functional_job, 400),
+					emotionalJob: textOf(body.jtbd?.emotionalJob ?? body.jtbd?.emotional_job, 400),
+					socialJob: textOf(body.jtbd?.socialJob ?? body.jtbd?.social_job, 400)
+				},
+				productMotivation: textOf(body.productMotivation ?? body.product_motivation, 800),
+				userMotivation: textOf(body.userMotivation ?? body.user_motivation, 800),
+				productGoal: textOf(body.productGoal ?? body.product_goal, 400),
+				designPrinciples: normalizeLines(body.designPrinciples ?? body.design_principles, 12),
+				createdAt: at,
+				updatedAt: at
+			};
+			state.features.push(feature);
+			recordActivity(state, 'feature.created', `${feature.ref} ${feature.name}`, { productId: product.id }, at);
+			return { ok: true, value: { feature }, changed: true };
+		}
+		case 'update_feature':
+		case 'feature_update': {
+			const feature = mustFind(state.features, body.id, '能力组');
+			const merged = { ...patch, ...body, id: undefined, action: undefined, patch: undefined };
+			if (merged.name !== undefined) feature.name = requireText(merged.name, '能力组名称', 120);
+			if (merged.ref !== undefined) feature.ref = normalizeRef(merged.ref);
+			if (merged.category !== undefined) feature.category = textOf(merged.category, 80);
+			if (merged.tier !== undefined) feature.tier = textOf(merged.tier, 60);
+			if (merged.tierNote !== undefined || merged.tier_note !== undefined) feature.tierNote = textOf(merged.tierNote ?? merged.tier_note, 400);
+			if (merged.capability !== undefined) feature.capability = textOf(merged.capability, 2000);
+			if (merged.userTrigger !== undefined || merged.user_trigger !== undefined) feature.userTrigger = textOf(merged.userTrigger ?? merged.user_trigger, 600);
+			if (merged.userPain !== undefined || merged.user_pain !== undefined) feature.userPain = textOf(merged.userPain ?? merged.user_pain, 800);
+			if (isObject(merged.jtbd) === true) {
+				feature.jtbd = {
+					when: textOf(merged.jtbd.when ?? feature.jtbd.when, 400),
+					iWantTo: textOf(merged.jtbd.iWantTo ?? merged.jtbd.i_want_to ?? feature.jtbd.iWantTo, 400),
+					soICan: textOf(merged.jtbd.soICan ?? merged.jtbd.so_i_can ?? feature.jtbd.soICan, 400),
+					functionalJob: textOf(merged.jtbd.functionalJob ?? merged.jtbd.functional_job ?? feature.jtbd.functionalJob, 400),
+					emotionalJob: textOf(merged.jtbd.emotionalJob ?? merged.jtbd.emotional_job ?? feature.jtbd.emotionalJob, 400),
+					socialJob: textOf(merged.jtbd.socialJob ?? merged.jtbd.social_job ?? feature.jtbd.socialJob, 400)
+				};
+			}
+			if (merged.productMotivation !== undefined || merged.product_motivation !== undefined) feature.productMotivation = textOf(merged.productMotivation ?? merged.product_motivation, 800);
+			if (merged.userMotivation !== undefined || merged.user_motivation !== undefined) feature.userMotivation = textOf(merged.userMotivation ?? merged.user_motivation, 800);
+			if (merged.productGoal !== undefined || merged.product_goal !== undefined) feature.productGoal = textOf(merged.productGoal ?? merged.product_goal, 400);
+			if (merged.designPrinciples !== undefined || merged.design_principles !== undefined) feature.designPrinciples = normalizeLines(merged.designPrinciples ?? merged.design_principles, 12);
+			feature.updatedAt = at;
+			recordActivity(state, 'feature.updated', `${feature.ref} ${feature.name}`, { productId: feature.productId }, at);
+			return { ok: true, value: { feature }, changed: true };
+		}
+		case 'delete_feature':
+		case 'feature_delete': {
+			const feature = mustFind(state.features, body.id, '能力组');
+			state.features = state.features.filter((entry) => entry.id !== feature.id);
+			for (const story of state.stories) {
+				if (story.featureRefs.includes(feature.ref) !== true) continue;
+				story.featureRefs = story.featureRefs.filter((ref) => ref !== feature.ref);
+			}
+			recordActivity(state, 'feature.deleted', `${feature.ref} ${feature.name}`, {}, at);
+			return { ok: true, value: { deleted: { features: 1 } }, changed: true };
+		}
+
+		/* ------------------------------------------------- research: insights */
+		case 'create_insight':
+		case 'insight_create': {
+			const product = mustFind(state.products, body.productId ?? body.insight?.productId, '产品');
+			const insightText = requireText(body.insight ?? body.text, '洞察内容', 1200);
+			const ref = normalizeRef(body.ref ?? body.insight?.ref) || nextRef(state.insights.filter((entry) => entry.productId === product.id), 'I');
+			if (state.insights.some((entry) => entry.productId === product.id && entry.ref === ref) === true) {
+				throw new BadInput(`洞察编号已存在：${ref}`, 'duplicate_ref');
+			}
+			const insight = {
+				id: newId('ins'),
+				productId: product.id,
+				ref,
+				insight: insightText,
+				evidence: textOf(body.evidence, 1600),
+				productImplication: textOf(body.productImplication ?? body.product_implication, 1200),
+				createdAt: at,
+				updatedAt: at
+			};
+			state.insights.push(insight);
+			recordActivity(state, 'insight.created', `${insight.ref} ${insight.insight.slice(0, 40)}`, { productId: product.id }, at);
+			return { ok: true, value: { insight }, changed: true };
+		}
+		case 'update_insight':
+		case 'insight_update': {
+			const insight = mustFind(state.insights, body.id, '洞察');
+			if (body.insight !== undefined || body.text !== undefined) insight.insight = requireText(body.insight ?? body.text, '洞察内容', 1200);
+			if (body.evidence !== undefined) insight.evidence = textOf(body.evidence, 1600);
+			if (body.productImplication !== undefined || body.product_implication !== undefined) insight.productImplication = textOf(body.productImplication ?? body.product_implication, 1200);
+			if (body.ref !== undefined) insight.ref = normalizeRef(body.ref);
+			insight.updatedAt = at;
+			recordActivity(state, 'insight.updated', `${insight.ref}`, { productId: insight.productId }, at);
+			return { ok: true, value: { insight }, changed: true };
+		}
+		case 'delete_insight':
+		case 'insight_delete': {
+			const insight = mustFind(state.insights, body.id, '洞察');
+			state.insights = state.insights.filter((entry) => entry.id !== insight.id);
+			recordActivity(state, 'insight.deleted', `${insight.ref}`, {}, at);
+			return { ok: true, value: { deleted: { insights: 1 } }, changed: true };
+		}
+
+		/* --------------------------------------------------- planning: themes */
+		case 'create_theme':
+		case 'theme_create': {
+			const project = mustFind(state.projects, body.projectId ?? body.theme?.projectId, '项目');
+			const name = requireText(body.name ?? body.theme?.name, '主题名称', 160);
+			const ref = normalizeRef(body.ref ?? body.theme?.ref) || nextRef(state.themes.filter((entry) => entry.projectId === project.id), 'TH');
+			if (state.themes.some((entry) => entry.projectId === project.id && entry.ref === ref) === true) {
+				throw new BadInput(`主题编号已存在：${ref}`, 'duplicate_ref');
+			}
+			const theme = {
+				id: newId('thm'),
+				projectId: project.id,
+				ref,
+				name,
+				rationale: textOf(body.rationale, 800),
+				review: normalizeReview(body.review, 'needs_review'),
+				createdAt: at,
+				updatedAt: at
+			};
+			state.themes.push(theme);
+			recordActivity(state, 'theme.created', `${theme.ref} ${theme.name}`, { projectId: project.id }, at);
+			return { ok: true, value: { theme }, changed: true };
+		}
+		case 'update_theme':
+		case 'theme_update': {
+			const theme = mustFind(state.themes, body.id, '主题');
+			if (body.name !== undefined || patch.name !== undefined) theme.name = requireText(body.name ?? patch.name, '主题名称', 160);
+			if (body.rationale !== undefined || patch.rationale !== undefined) theme.rationale = textOf(body.rationale ?? patch.rationale, 800);
+			if (body.ref !== undefined) theme.ref = normalizeRef(body.ref);
+			theme.updatedAt = at;
+			recordActivity(state, 'theme.updated', `${theme.ref} ${theme.name}`, { projectId: theme.projectId }, at);
+			return { ok: true, value: { theme }, changed: true };
+		}
+		case 'delete_theme':
+		case 'theme_delete': {
+			const theme = mustFind(state.themes, body.id, '主题');
+			state.themes = state.themes.filter((entry) => entry.id !== theme.id);
+			for (const epic of state.epics) {
+				if (epic.themeRef === theme.ref) epic.themeRef = '';
+			}
+			for (const story of state.stories) {
+				if (story.themeRef === theme.ref) story.themeRef = '';
+			}
+			recordActivity(state, 'theme.deleted', `${theme.ref} ${theme.name}`, {}, at);
+			return { ok: true, value: { deleted: { themes: 1 } }, changed: true };
+		}
+
+		/* ---------------------------------------------------- planning: epics */
+		case 'create_epic':
+		case 'epic_create': {
+			const project = mustFind(state.projects, body.projectId ?? body.epic?.projectId, '项目');
+			const title = requireText(body.title ?? body.epic?.title ?? body.name, '史诗标题', 200);
+			const ref = normalizeRef(body.ref ?? body.epic?.ref) || nextRef(state.epics.filter((entry) => entry.projectId === project.id), 'EP');
+			if (state.epics.some((entry) => entry.projectId === project.id && entry.ref === ref) === true) {
+				throw new BadInput(`史诗编号已存在：${ref}`, 'duplicate_ref');
+			}
+			const epic = {
+				id: newId('epc'),
+				projectId: project.id,
+				ref,
+				title,
+				desiredOutcome: textOf(body.desiredOutcome ?? body.desired_outcome, 1200),
+				themeRef: normalizeRef(body.themeRef ?? body.theme_id ?? body.theme),
+				childStoryRefs: normalizeRefs(body.childStoryRefs ?? body.child_story_ids ?? body.storyRefs),
+				decompositionStatus: EPIC_DECOMPOSITION.includes(body.decompositionStatus) ? body.decompositionStatus : 'not_decomposed',
+				decompositionNote: textOf(body.decompositionNote ?? body.decomposition_note, 1200),
+				review: normalizeReview(body.review, 'needs_review'),
+				createdAt: at,
+				updatedAt: at
+			};
+			state.epics.push(epic);
+			recordActivity(state, 'epic.created', `${epic.ref} ${epic.title}`, { projectId: project.id }, at);
+			return { ok: true, value: { epic }, changed: true };
+		}
+		case 'update_epic':
+		case 'epic_update': {
+			const epic = mustFind(state.epics, body.id, '史诗');
+			const merged = { ...patch, ...body, id: undefined, action: undefined, patch: undefined };
+			const previousTitle = epic.title;
+			if (merged.title !== undefined || merged.name !== undefined) epic.title = requireText(merged.title ?? merged.name, '史诗标题', 200);
+			if (merged.desiredOutcome !== undefined || merged.desired_outcome !== undefined) epic.desiredOutcome = textOf(merged.desiredOutcome ?? merged.desired_outcome, 1200);
+			if (merged.themeRef !== undefined || merged.theme_id !== undefined || merged.theme !== undefined) epic.themeRef = normalizeRef(merged.themeRef ?? merged.theme_id ?? merged.theme);
+			if (merged.childStoryRefs !== undefined || merged.child_story_ids !== undefined) epic.childStoryRefs = normalizeRefs(merged.childStoryRefs ?? merged.child_story_ids);
+			if (merged.decompositionStatus !== undefined || merged.decomposition_status !== undefined) {
+				const status = merged.decompositionStatus ?? merged.decomposition_status;
+				if (EPIC_DECOMPOSITION.includes(status) === true) epic.decompositionStatus = status;
+			}
+			if (merged.decompositionNote !== undefined || merged.decomposition_note !== undefined) epic.decompositionNote = textOf(merged.decompositionNote ?? merged.decomposition_note, 1200);
+			if (merged.ref !== undefined) epic.ref = normalizeRef(merged.ref);
+			epic.updatedAt = at;
+			// `story.epic` is a denormalised label used by board swimlanes; keep it
+			// in step when the epic is renamed so a swimlane never shows a stale name.
+			if (epic.title !== previousTitle) {
+				for (const story of state.stories) {
+					if (story.projectId === epic.projectId && story.epicRef === epic.ref) story.epic = epic.title;
+				}
+			}
+			recordActivity(state, 'epic.updated', `${epic.ref} ${epic.title}`, { projectId: epic.projectId }, at);
+			return { ok: true, value: { epic }, changed: true };
+		}
+		case 'delete_epic':
+		case 'epic_delete': {
+			const epic = mustFind(state.epics, body.id, '史诗');
+			state.epics = state.epics.filter((entry) => entry.id !== epic.id);
+			for (const story of state.stories) {
+				if (story.epicRef !== epic.ref) continue;
+				story.epicRef = '';
+				if (story.epic === epic.title) story.epic = '';
+			}
+			recordActivity(state, 'epic.deleted', `${epic.ref} ${epic.title}`, {}, at);
+			return { ok: true, value: { deleted: { epics: 1 } }, changed: true };
+		}
+
+		/* ------------------------------------------------- planning: journeys */
+		case 'create_journey':
+		case 'journey_create': {
+			const project = mustFind(state.projects, body.projectId ?? body.journey?.projectId, '项目');
+			const journey = normalizeJourney(body.journey ?? body);
+			if (journey.ref === '') journey.ref = nextRef(state.journeys.filter((entry) => entry.projectId === project.id), 'J');
+			if (state.journeys.some((entry) => entry.projectId === project.id && entry.ref === journey.ref) === true) {
+				throw new BadInput(`旅程编号已存在：${journey.ref}`, 'duplicate_ref');
+			}
+			if (journey.stages.length === 0) throw new BadInput('旅程至少需要一个阶段', 'missing_stages');
+			const record = { id: newId('jrn'), projectId: project.id, ...journey, createdAt: at, updatedAt: at };
+			state.journeys.push(record);
+			recordActivity(state, 'journey.created', `${record.ref}`, { projectId: project.id }, at);
+			return { ok: true, value: { journey: record }, changed: true };
+		}
+		case 'update_journey':
+		case 'journey_update': {
+			const journey = mustFind(state.journeys, body.id, '旅程');
+			const merged = normalizeJourney({ ...journey, ...body });
+			Object.assign(journey, merged);
+			journey.updatedAt = at;
+			recordActivity(state, 'journey.updated', `${journey.ref}`, { projectId: journey.projectId }, at);
+			return { ok: true, value: { journey }, changed: true };
+		}
+		case 'delete_journey':
+		case 'journey_delete': {
+			const journey = mustFind(state.journeys, body.id, '旅程');
+			state.journeys = state.journeys.filter((entry) => entry.id !== journey.id);
+			state.storyMaps = state.storyMaps.filter((map) => map.journeyRef !== journey.ref || map.projectId !== journey.projectId);
+			for (const story of state.stories) {
+				if (story.projectId === journey.projectId && story.journeyRef === journey.ref) {
+					story.journeyRef = '';
+					story.stageRef = '';
+				}
+			}
+			recordActivity(state, 'journey.deleted', `${journey.ref}`, {}, at);
+			return { ok: true, value: { deleted: { journeys: 1 } }, changed: true };
+		}
+
+		/* --------------------------------------------- planning: impact map */
+		case 'set_impact_map':
+		case 'impact_map_set': {
+			const project = mustFind(state.projects, body.projectId ?? body.impactMap?.projectId, '项目');
+			const impactMap = normalizeImpactMap(body.impactMap ?? body);
+			project.impactMap = impactMap;
+			project.updatedAt = at;
+			recordActivity(state, 'project.impact_updated', project.name, { projectId: project.id }, at);
+			return { ok: true, value: { project, impactMap }, changed: true };
+		}
+
+		/* ------------------------------------------------------- review flow */
+		case 'review_story': {
+			const story = storyOfInput(state, body);
+			const decision = textOf(body.decision ?? body.status, 40).toLowerCase();
+			story.review = reviewedRecord(story.review, decision, body, at);
+			if (decision === 'approve' && READINESS_STATES.indexOf(story.readiness) < READINESS_STATES.indexOf('refined')) {
+				story.readiness = 'refined';
+			}
+			story.updatedAt = at;
+			recordActivity(state, `story.${story.review.status}`, `${story.key} ${story.title}`, {
+				projectId: story.projectId,
+				boardId: story.boardId,
+				storyId: story.id
+			}, at);
+			return { ok: true, value: { story }, warnings: storyWarnings(state, story), changed: true };
+		}
+		case 'review_epic': {
+			const epic = mustFind(state.epics, body.id, '史诗');
+			const decision = textOf(body.decision ?? body.status, 40).toLowerCase();
+			epic.review = reviewedRecord(epic.review, decision, body, at);
+			epic.updatedAt = at;
+			recordActivity(state, `epic.${epic.review.status}`, `${epic.ref} ${epic.title}`, { projectId: epic.projectId }, at);
+			return { ok: true, value: { epic }, changed: true };
+		}
+		case 'review_theme': {
+			const theme = mustFind(state.themes, body.id, '主题');
+			const decision = textOf(body.decision ?? body.status, 40).toLowerCase();
+			theme.review = reviewedRecord(theme.review, decision, body, at);
+			theme.updatedAt = at;
+			recordActivity(state, `theme.${theme.review.status}`, `${theme.ref} ${theme.name}`, { projectId: theme.projectId }, at);
+			return { ok: true, value: { theme }, changed: true };
+		}
+		case 'set_readiness':
+		case 'story_readiness': {
+			const story = storyOfInput(state, body);
+			const readiness = textOf(body.readiness, 40);
+			if (READINESS_STATES.includes(readiness) !== true) throw new BadInput(`未知精化状态：${readiness}`);
+			story.readiness = readiness;
+			story.updatedAt = at;
+			recordActivity(state, 'story.refined', `${story.key} ${story.title}`, { storyId: story.id, readiness }, at);
+			return { ok: true, value: { story }, warnings: storyWarnings(state, story), changed: true };
+		}
+
+		/* ------------------------------------------------------- artifact import */
+		case 'import_artifact':
+		case 'artifact_import':
+		case 'import_research':
+		case 'import_planning': {
+			return importArtifact(state, body, { clock, at });
 		}
 
 		/* --------------------------------------------------------------- import */
@@ -882,6 +1922,7 @@ function importStories(state, body, { clock, at }) {
 			color: productColor,
 			repoUrl: code.repoUrl ?? '',
 			localPath: code.localPath ?? '',
+			...productResearchFields(),
 			createdAt: at,
 			updatedAt: at
 		};
@@ -897,6 +1938,7 @@ function importStories(state, body, { clock, at }) {
 			color: PRODUCT_COLORS.includes(body.product.color) ? body.product.color : 'blue',
 			repoUrl: code.repoUrl ?? '',
 			localPath: code.localPath ?? '',
+			...productResearchFields(),
 			createdAt: at,
 			updatedAt: at
 		};
@@ -938,6 +1980,7 @@ function importStories(state, body, { clock, at }) {
 			startDate: textOf(source.startDate, 20),
 			endDate: textOf(source.endDate, 20),
 			status: 'active',
+			...projectPlanningFields(),
 			createdAt: at,
 			updatedAt: at
 		};
@@ -998,7 +2041,7 @@ function importStories(state, body, { clock, at }) {
 		if (existing !== undefined) {
 			const before = existing.updatedAt;
 			if (title !== '') existing.title = title;
-			patchStory(existing, {
+			patchStory(state, existing, {
 				asA: raw.asA ?? raw.role,
 				iWant: raw.iWant ?? raw.want ?? raw.feature,
 				soThat: raw.soThat ?? raw.value ?? raw.benefit,
@@ -1048,6 +2091,520 @@ function importStories(state, body, { clock, at }) {
 	};
 }
 
+/* -------------------------------------------------------------------------- */
+/* Product-discovery artifact import                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Copy only defined, non-empty values onto a target record. */
+function assignDefined(target, source) {
+	for (const [key, value] of Object.entries(source)) {
+		if (value === undefined || value === null) continue;
+		if (typeof value === 'string' && value === '') continue;
+		if (Array.isArray(value) && value.length === 0) continue;
+		target[key] = value;
+	}
+	return target;
+}
+
+/** Resolve the product an artifact describes, creating it when needed. */
+function resolveArtifactProduct(state, plan, options, at) {
+	let product = options.productId !== '' ? mustFind(state.products, options.productId, '产品') : undefined;
+	const name = options.productName !== '' ? options.productName : plan.product.name;
+	if (product === undefined && name !== '') product = state.products.find((entry) => entry.name === name);
+	if (product !== undefined) return product;
+	if (name === '') throw new BadInput('需要 productId、productName，或产物里的 product.name');
+	product = {
+		id: newId('prd'),
+		key: uniqueKey(state.products, keyOf(options.productKey, name, 'PRD')),
+		name,
+		description: '',
+		color: PRODUCT_COLORS.includes(options.color) ? options.color : 'blue',
+		repoUrl: options.repoUrl ?? '',
+		localPath: options.localPath ?? '',
+		...productResearchFields(),
+		createdAt: at,
+		updatedAt: at
+	};
+	state.products.push(product);
+	recordActivity(state, 'product.created', product.name, { productId: product.id }, at);
+	return product;
+}
+
+/** Resolve the project an artifact describes, creating it when needed. */
+function resolveArtifactProject(state, product, options, defaultName, at) {
+	if (options.projectId !== '') {
+		const project = mustFind(state.projects, options.projectId, '项目');
+		return project;
+	}
+	const name = options.projectName !== '' ? options.projectName : defaultName;
+	const existing = state.projects.find((entry) => entry.productId === product.id && entry.name === name);
+	if (existing !== undefined) return existing;
+	const project = {
+		id: newId('prj'),
+		productId: product.id,
+		key: uniqueKey(state.projects, keyOf(options.projectKey, name, 'PRJ')),
+		name,
+		description: '',
+		objective: '',
+		startDate: '',
+		endDate: '',
+		status: 'active',
+		...projectPlanningFields(),
+		createdAt: at,
+		updatedAt: at
+	};
+	state.projects.push(project);
+	recordActivity(state, 'project.created', project.name, { productId: product.id, projectId: project.id }, at);
+	return project;
+}
+
+/** Find or create one ref-scoped record; returns `{ row, created }`. */
+function upsertByRef(list, scopeKey, scopeValue, ref, make, at) {
+	let row = list.find((entry) => entry[scopeKey] === scopeValue && entry.ref === ref);
+	if (row !== undefined) return { row, created: false };
+	row = { ...make(), [scopeKey]: scopeValue, ref, createdAt: at, updatedAt: at };
+	list.push(row);
+	return { row, created: true };
+}
+
+/** Apply a product-research.json plan. */
+function applyResearchPlan(state, plan, options, at) {
+	const product = resolveArtifactProduct(state, plan, options, at);
+	assignDefined(product, {
+		positioning: plan.product.positioning,
+		publisher: plan.product.publisher,
+		platform: plan.product.platform,
+		currentVersion: plan.product.currentVersion,
+		versionReleasedAt: plan.product.versionReleasedAt,
+		researchAsOf: plan.product.researchAsOf,
+		homepage: plan.product.homepage === '' ? '' : normalizeRepoUrl(plan.product.homepage)
+	});
+	assignDefined(product.researchNotes, plan.researchNotes);
+	assignDefined(product.productJtbd, plan.productJtbd);
+	product.updatedAt = at;
+
+	const stats = { personas: 0, features: 0, insights: 0, sources: 0, stories: 0, updated: 0 };
+
+	for (const persona of plan.personas) {
+		const { row, created } = upsertByRef(state.personas, 'productId', product.id, persona.ref, () => ({
+			id: newId('prs'),
+			name: persona.name,
+			context: persona.context,
+			goals: persona.goals,
+			painPoints: persona.painPoints
+		}), at);
+		if (created === true) {
+			stats.personas += 1;
+			recordActivity(state, 'persona.created', `${row.ref} ${row.name}`, { productId: product.id }, at);
+		} else {
+			stats.updated += 1;
+			assignDefined(row, { name: persona.name, context: persona.context, goals: persona.goals, painPoints: persona.painPoints });
+			row.updatedAt = at;
+		}
+	}
+
+	for (const source of plan.sources) {
+		const { row, created } = upsertByRef(state.sources, 'productId', product.id, source.ref, () => ({
+			id: newId('src'),
+			title: source.title,
+			url: source.url,
+			publisher: source.publisher,
+			publishedAt: source.publishedAt,
+			usedFor: source.usedFor
+		}), at);
+		if (created === true) stats.sources += 1;
+		else {
+			stats.updated += 1;
+			assignDefined(row, { title: source.title, url: source.url, publisher: source.publisher, publishedAt: source.publishedAt, usedFor: source.usedFor });
+			row.updatedAt = at;
+		}
+	}
+
+	for (const feature of plan.features) {
+		const { row, created } = upsertByRef(state.features, 'productId', product.id, feature.ref, () => ({
+			id: newId('ftr'),
+			category: feature.category,
+			name: feature.name,
+			tier: feature.tier,
+			tierNote: feature.tierNote,
+			capability: feature.capability,
+			userTrigger: feature.userTrigger,
+			userPain: feature.userPain,
+			jtbd: feature.jtbd,
+			productMotivation: feature.productMotivation,
+			userMotivation: feature.userMotivation,
+			productGoal: feature.productGoal,
+			designPrinciples: feature.designPrinciples
+		}), at);
+		if (created === true) stats.features += 1;
+		else {
+			stats.updated += 1;
+			assignDefined(row, {
+				category: feature.category,
+				name: feature.name,
+				tier: feature.tier,
+				tierNote: feature.tierNote,
+				capability: feature.capability,
+				userTrigger: feature.userTrigger,
+				userPain: feature.userPain,
+				productMotivation: feature.productMotivation,
+				userMotivation: feature.userMotivation,
+				productGoal: feature.productGoal,
+				designPrinciples: feature.designPrinciples
+			});
+			assignDefined(row.jtbd, feature.jtbd);
+			row.updatedAt = at;
+		}
+	}
+
+	for (const insight of plan.insights) {
+		const { row, created } = upsertByRef(state.insights, 'productId', product.id, insight.ref, () => ({
+			id: newId('ins'),
+			insight: insight.insight,
+			evidence: insight.evidence,
+			productImplication: insight.productImplication
+		}), at);
+		if (created === true) stats.insights += 1;
+		else {
+			stats.updated += 1;
+			assignDefined(row, { insight: insight.insight, evidence: insight.evidence, productImplication: insight.productImplication });
+			row.updatedAt = at;
+		}
+	}
+
+	// Initial user stories need a project to live in; the research artifact has
+	// no project concept, so they land in a dedicated "发现" project and stay in
+	// the product backlog. They are never committed to a board.
+	const project = plan.stories.length === 0
+		? undefined
+		: resolveArtifactProject(state, product, options, '产品发现', at);
+
+	for (const story of plan.stories) {
+		const result = upsertArtifactStory(state, project, story, options, at, 'discovery');
+		stats.stories += result.created === true ? 1 : 0;
+		if (result.created !== true) stats.updated += 1;
+	}
+
+	recordActivity(state, 'artifact.research', `${product.name} · 研究`, { productId: product.id, projectId: project?.id }, at);
+	return {
+		kind: RESEARCH_ARTIFACT,
+		product,
+		project: project ?? null,
+		created: stats,
+		pendingReview: 0
+	};
+}
+
+/**
+ * Create or refresh one story from an artifact. Delivery progress belongs to the
+ * team: an existing story keeps its status, board and review decision, and only
+ * the artifact-owned fields are refreshed.
+ */
+function upsertArtifactStory(state, project, story, options, at, stage) {
+	const ref = normalizeRef(story.ref);
+	let row = state.stories.find((entry) => entry.projectId === project.id && entry.ref === ref);
+	if (row === undefined && ref !== '') {
+		row = state.stories.find((entry) => entry.projectId === project.id && sameStoryKey(entry.key, keyFromRef(ref)));
+	}
+	if (row === undefined) {
+		row = state.stories.find((entry) => entry.projectId === project.id && story.title !== '' && entry.title === story.title);
+	}
+	const card = {
+		title: story.title || story.statement || ref,
+		asA: story.asA,
+		iWant: story.iWant,
+		soThat: story.soThat,
+		statement: story.statement,
+		acceptanceCriteria: story.acceptanceCriteria
+	};
+	const trace = {
+		originRefs: story.originRefs,
+		featureRefs: story.featureRefs ?? (story.featureRef ? [story.featureRef] : []),
+		sourceRefs: story.sourceRefs,
+		personaRef: story.personaRef,
+		journeyRef: story.journeyRef,
+		stageRef: story.stageRef,
+		activityRef: story.activityRef,
+		taskRef: story.taskRef,
+		epicRef: story.epicRef,
+		themeRef: story.themeRef,
+		evidenceBasis: story.evidenceBasis,
+		conversation: story.conversation,
+		invest: story.invest,
+		readiness: story.readiness,
+		format: story.format
+	};
+	if (row !== undefined) {
+		assignDefined(row, card);
+		assignDefined(row, trace);
+		if (row.ref === '') row.ref = ref;
+		row.updatedAt = at;
+		return { story: row, created: false };
+	}
+	const epic = state.epics.find((entry) => entry.projectId === project.id && entry.ref === normalizeRef(story.epicRef));
+	row = {
+		id: newId('us'),
+		projectId: project.id,
+		boardId: null,
+		key: keyFromRef(ref) || nextStoryKey(state, project.id),
+		ref,
+		stage,
+		format: story.format === 'job_story' ? 'job_story' : 'user_story',
+		title: card.title,
+		asA: card.asA ?? '',
+		iWant: card.iWant ?? '',
+		soThat: card.soThat ?? '',
+		statement: card.statement ?? '',
+		acceptanceCriteria: normalizeAcceptance(card.acceptanceCriteria),
+		priority: priorityOf(story.priority) ?? null,
+		estimate: null,
+		assignee: '',
+		epic: epic?.title ?? '',
+		epicRef: normalizeRef(story.epicRef),
+		themeRef: normalizeRef(story.themeRef),
+		releaseRef: '',
+		personaRef: normalizeRef(story.personaRef),
+		featureRefs: normalizeRefs(story.featureRefs ?? (story.featureRef ? [story.featureRef] : [])),
+		sourceRefs: normalizeRefs(story.sourceRefs),
+		originRefs: normalizeRefs(story.originRefs),
+		journeyRef: normalizeRef(story.journeyRef),
+		stageRef: normalizeRef(story.stageRef),
+		activityRef: normalizeRef(story.activityRef),
+		taskRef: normalizeRef(story.taskRef),
+		evidenceBasis: textOf(story.evidenceBasis, 60),
+		conversation: normalizeConversation(story.conversation),
+		invest: normalizeInvest(story.invest),
+		readiness: READINESS_STATES.includes(story.readiness) ? story.readiness : 'draft',
+		review: normalizeReview({ status: stage === 'discovery' ? 'draft' : story.reviewStatus }, 'needs_review'),
+		tags: [],
+		status: 'backlog',
+		blocked: false,
+		blockedReason: '',
+		rank: nextRank(state, null, 'backlog'),
+		createdAt: at,
+		updatedAt: at
+	};
+	state.stories.push(row);
+	return { story: row, created: true };
+}
+
+/** Apply an agile-planning.json plan. */
+function applyPlanningPlan(state, plan, options, at) {
+	const product = resolveArtifactProduct(state, plan, options, at);
+	assignDefined(product, {
+		publisher: plan.product.publisher,
+		platform: plan.product.platform,
+		currentVersion: plan.product.currentVersion
+	});
+	const project = resolveArtifactProject(state, product, options, '产品规划', at);
+	assignDefined(project.planning, plan.planning);
+	if (plan.actors.length > 0) project.actors = plan.actors;
+	if (plan.impactMap !== null) project.impactMap = plan.impactMap;
+	project.updatedAt = at;
+
+	const stats = { themes: 0, epics: 0, journeys: 0, storyMaps: 0, stories: 0, boards: 0, updated: 0, missingRefs: 0 };
+
+	for (const source of plan.sources) {
+		const { row, created } = upsertByRef(state.sources, 'productId', product.id, source.ref, () => ({
+			id: newId('src'),
+			title: source.title,
+			url: source.url,
+			publisher: source.publisher,
+			publishedAt: source.publishedAt,
+			usedFor: source.usedFor
+		}), at);
+		if (created === true) stats.updated += 1;
+		else {
+			assignDefined(row, { title: source.title, url: source.url, publisher: source.publisher, publishedAt: source.publishedAt, usedFor: source.usedFor });
+			row.updatedAt = at;
+		}
+	}
+
+	for (const theme of plan.themes) {
+		const { row, created } = upsertByRef(state.themes, 'projectId', project.id, theme.ref, () => ({
+			id: newId('thm'),
+			name: theme.name,
+			rationale: theme.rationale,
+			review: normalizeReview({ status: 'needs_review' }, 'needs_review')
+		}), at);
+		if (created === true) {
+			stats.themes += 1;
+			recordActivity(state, 'theme.created', `${row.ref} ${row.name}`, { projectId: project.id }, at);
+		} else {
+			stats.updated += 1;
+			assignDefined(row, { name: theme.name, rationale: theme.rationale });
+			row.updatedAt = at;
+		}
+	}
+
+	for (const epic of plan.epics) {
+		const { row, created } = upsertByRef(state.epics, 'projectId', project.id, epic.ref, () => ({
+			id: newId('epc'),
+			title: epic.title,
+			desiredOutcome: epic.desiredOutcome,
+			themeRef: epic.themeRef,
+			childStoryRefs: epic.childStoryRefs,
+			decompositionStatus: EPIC_DECOMPOSITION.includes(epic.decompositionStatus) ? epic.decompositionStatus : 'not_decomposed',
+			decompositionNote: epic.decompositionNote,
+			review: normalizeReview({ status: 'needs_review' }, 'needs_review')
+		}), at);
+		if (created === true) {
+			stats.epics += 1;
+			recordActivity(state, 'epic.created', `${row.ref} ${row.title}`, { projectId: project.id }, at);
+		} else {
+			stats.updated += 1;
+			assignDefined(row, {
+				title: epic.title,
+				desiredOutcome: epic.desiredOutcome,
+				themeRef: epic.themeRef,
+				childStoryRefs: epic.childStoryRefs,
+				decompositionStatus: epic.decompositionStatus,
+				decompositionNote: epic.decompositionNote
+			});
+			row.updatedAt = at;
+		}
+	}
+
+	for (const journey of plan.journeys) {
+		const { row, created } = upsertByRef(state.journeys, 'projectId', project.id, journey.ref, () => ({
+			id: newId('jrn'),
+			personaRef: journey.personaRef,
+			jobStatement: journey.jobStatement,
+			scenario: journey.scenario,
+			entryTrigger: journey.entryTrigger,
+			exitOutcome: journey.exitOutcome,
+			stages: journey.stages
+		}), at);
+		if (created === true) stats.journeys += 1;
+		else {
+			stats.updated += 1;
+			assignDefined(row, {
+				personaRef: journey.personaRef,
+				jobStatement: journey.jobStatement,
+				scenario: journey.scenario,
+				entryTrigger: journey.entryTrigger,
+				exitOutcome: journey.exitOutcome
+			});
+			if (journey.stages.length > 0) row.stages = journey.stages;
+			row.updatedAt = at;
+		}
+	}
+
+	for (const map of plan.storyMaps) {
+		const { row, created } = upsertByRef(state.storyMaps, 'projectId', project.id, map.ref, () => ({
+			id: newId('map'),
+			journeyRef: map.journeyRef,
+			backbone: map.backbone,
+			releaseSlices: map.releaseSlices,
+			walkingSkeleton: map.walkingSkeleton
+		}), at);
+		if (created === true) stats.storyMaps += 1;
+		else {
+			stats.updated += 1;
+			assignDefined(row, { journeyRef: map.journeyRef });
+			if (map.backbone.length > 0) row.backbone = map.backbone;
+			if (map.releaseSlices.length > 0) row.releaseSlices = map.releaseSlices;
+			if (map.walkingSkeleton !== null) row.walkingSkeleton = map.walkingSkeleton;
+			row.updatedAt = at;
+		}
+	}
+
+	for (const story of plan.stories) {
+		const result = upsertArtifactStory(state, project, story, options, at, 'delivery');
+		stats.stories += result.created === true ? 1 : 0;
+		if (result.created !== true) stats.updated += 1;
+	}
+
+	// Release slices become release boards: a slice is a horizontal cut that a
+	// team can actually run. Board membership is idempotent by releaseRef, and a
+	// story already on a board is never yanked off it by a re-import.
+	for (const map of plan.storyMaps) {
+		for (const slice of map.releaseSlices) {
+			if (slice.ref === '') continue;
+			let board = state.boards.find((entry) => entry.projectId === project.id && entry.releaseRef === slice.ref);
+			if (board === undefined && options.createBoards !== false) {
+				board = {
+					id: newId('brd'),
+					projectId: project.id,
+					name: slice.name !== '' ? slice.name : slice.ref,
+					goal: textOf(slice.intent, 300),
+					startDate: '',
+					endDate: '',
+					status: 'active',
+					kind: 'release',
+					releaseRef: slice.ref,
+					wip: {},
+					createdAt: at,
+					updatedAt: at
+				};
+				state.boards.push(board);
+				stats.boards += 1;
+				recordActivity(state, 'board.created', board.name, { projectId: project.id, boardId: board.id }, at);
+			}
+			for (const ref of slice.includedStoryRefs) {
+				const story = state.stories.find((entry) => entry.projectId === project.id && entry.ref === ref);
+				if (story === undefined) {
+					stats.missingRefs += 1;
+					continue;
+				}
+				if (story.taskRef === '') {
+					for (const activity of map.backbone) {
+						const task = activity.tasks.find((entry) => entry.storyRefs.includes(ref));
+						if (task === undefined) continue;
+						story.taskRef = task.ref;
+						story.activityRef = activity.ref;
+						break;
+					}
+				}
+				story.releaseRef = story.releaseRef === '' ? slice.ref : story.releaseRef;
+				if (board !== undefined && story.boardId === null) {
+					story.boardId = board.id;
+					if (story.status === 'backlog') story.status = 'todo';
+					story.rank = nextRank(state, board.id, story.status);
+				}
+			}
+		}
+	}
+
+	recordActivity(state, 'artifact.planning', `${project.name} · 规划`, { productId: product.id, projectId: project.id }, at);
+	const pendingReview = state.stories.filter((story) => story.projectId === project.id && story.stage === 'delivery' && story.review?.status !== 'approved').length;
+	return {
+		kind: PLANNING_ARTIFACT,
+		product,
+		project,
+		created: stats,
+		pendingReview
+	};
+}
+
+/** Import an already-parsed research or planning artifact document. */
+function importArtifact(state, body, { clock, at }) {
+	const document = body.document ?? body.json ?? body.artifact;
+	if (isObject(document) !== true) throw new BadInput('import_artifact 需要 document（已解析的 JSON 对象）');
+	const plan = planOf(document);
+	const options = {
+		productId: textOf(body.productId, 40),
+		productName: textOf(body.productName, 80),
+		productKey: textOf(body.productKey, 16),
+		projectId: textOf(body.projectId, 40),
+		projectName: textOf(body.projectName, 80),
+		projectKey: textOf(body.projectKey, 16),
+		color: PRODUCT_COLORS.includes(body.color) ? body.color : undefined,
+		repoUrl: normalizeRepoUrl(body.repoUrl),
+		localPath: normalizeLocalPath(body.localPath),
+		createBoards: body.createBoards !== false
+	};
+	const result = plan.kind === RESEARCH_ARTIFACT
+		? applyResearchPlan(state, plan, options, at)
+		: applyPlanningPlan(state, plan, options, at);
+	return {
+		ok: true,
+		value: result,
+		warnings: result.project === null ? [] : wipWarnings(state, state.boards.find((board) => board.projectId === result.project.id)?.id ?? ''),
+		changed: true
+	};
+}
+
 /** Resolve or build a demo product/project/board with the nine reference stories. */
 function seedDemo(state, { clock, at }) {
 	const product = {
@@ -1058,6 +2615,7 @@ function seedDemo(state, { clock, at }) {
 		color: 'amber',
 		repoUrl: '',
 		localPath: '',
+		...productResearchFields(),
 		createdAt: at,
 		updatedAt: at
 	};
@@ -1072,6 +2630,7 @@ function seedDemo(state, { clock, at }) {
 		startDate: '2026-11-10',
 		endDate: '2026-12-08',
 		status: 'active',
+		...projectPlanningFields(),
 		createdAt: at,
 		updatedAt: at
 	};
@@ -1518,21 +3077,55 @@ export class StoryBoardStore {
 		const state = this._state;
 		const projectId = textOf(filters.projectId, 40);
 		const boardId = textOf(filters.boardId, 40);
+		const productId = textOf(filters.productId, 40);
+		const stageFilter = textOf(filters.stage, 20);
 		const matches = (story) => {
 			if (projectId !== '' && story.projectId !== projectId) return false;
 			if (boardId !== '' && story.boardId !== boardId) return false;
+			// Delivery is the default surface: a research artifact can add twenty
+			// discovery stories that must not drown the board. `stage:"all"` re-includes them.
+			if (stageFilter !== 'all') {
+				if (stageFilter === 'discovery' || stageFilter === 'delivery') {
+					if (story.stage !== stageFilter) return false;
+				} else if (filters.stage === undefined && story.stage === 'discovery') {
+					return false;
+				}
+			}
 			if (filters.status !== undefined && statusOf(filters.status) !== undefined && story.status !== statusOf(filters.status)) return false;
 			if (filters.priority !== undefined && priorityOf(filters.priority) !== undefined && story.priority !== priorityOf(filters.priority)) return false;
 			if (typeof filters.assignee === 'string' && filters.assignee !== '' && story.assignee !== filters.assignee) return false;
 			if (typeof filters.epic === 'string' && filters.epic !== '' && story.epic !== filters.epic) return false;
+			if (typeof filters.epicRef === 'string' && filters.epicRef !== '' && story.epicRef !== normalizeRef(filters.epicRef)) return false;
+			if (typeof filters.releaseRef === 'string' && filters.releaseRef !== '' && story.releaseRef !== normalizeRef(filters.releaseRef)) return false;
+			if (typeof filters.review === 'string' && filters.review !== '' && story.review?.status !== filters.review) return false;
 			if (typeof filters.query === 'string' && filters.query.trim() !== '') {
 				const needle = filters.query.trim().toLowerCase();
-				const haystack = `${story.key} ${story.title} ${story.asA} ${story.iWant} ${story.soThat} ${story.tags.join(' ')} ${story.epic}`.toLowerCase();
+				const haystack = `${story.key} ${story.ref} ${story.title} ${story.asA} ${story.iWant} ${story.soThat} ${story.tags.join(' ')} ${story.epic}`.toLowerCase();
 				if (haystack.includes(needle) !== true) return false;
 			}
 			if (filters.includeDone === false && story.status === 'done') return false;
 			return true;
 		};
+
+		const storySummary = (story) => ({
+			id: story.id,
+			key: story.key,
+			ref: story.ref,
+			title: story.title,
+			status: story.status,
+			priority: story.priority,
+			estimate: story.estimate,
+			epicRef: story.epicRef,
+			themeRef: story.themeRef,
+			releaseRef: story.releaseRef,
+			taskRef: story.taskRef,
+			activityRef: story.activityRef,
+			review: story.review?.status ?? 'needs_review',
+			readiness: story.readiness,
+			acCount: story.acceptanceCriteria.length,
+			blocked: story.blocked
+		});
+		const boardOfStory = (story) => state.boards.find((board) => board.id === story.boardId) ?? null;
 
 		switch (view) {
 			case 'overview':
@@ -1544,6 +3137,8 @@ export class StoryBoardStore {
 						...product,
 						projects: state.projects.filter((project) => project.productId === product.id).length,
 						boards: state.boards.filter((board) => state.projects.some((project) => project.id === board.projectId && project.productId === product.id)).length,
+						personas: state.personas.filter((persona) => persona.productId === product.id).length,
+						features: state.features.filter((feature) => feature.productId === product.id).length,
 						stories: state.stories.filter((story) => state.projects.some((project) => project.id === story.projectId && project.productId === product.id)).length
 					}))
 				};
@@ -1557,7 +3152,11 @@ export class StoryBoardStore {
 							...project,
 							product: state.products.find((product) => product.id === project.productId)?.name ?? '',
 							boards: state.boards.filter((board) => board.projectId === project.id).length,
-							stories: state.stories.filter((story) => story.projectId === project.id).length
+							stories: state.stories.filter((story) => story.projectId === project.id && story.stage !== 'discovery').length,
+							discoveryStories: state.stories.filter((story) => story.projectId === project.id && story.stage === 'discovery').length,
+							epics: state.epics.filter((epic) => epic.projectId === project.id).length,
+							themes: state.themes.filter((theme) => theme.projectId === project.id).length,
+							journeys: state.journeys.filter((journey) => journey.projectId === project.id).length
 						}))
 				};
 			case 'boards':
@@ -1582,9 +3181,19 @@ export class StoryBoardStore {
 					total: state.stories.length
 				};
 			case 'story': {
-				const story = state.stories.find((entry) => (filters.id !== undefined && entry.id === filters.id) || (filters.key !== undefined && entry.key === normalizeStoryKey(filters.key)) || (filters.query !== undefined && entry.key === normalizeStoryKey(filters.query)));
+				const needle = filters.id ?? filters.key ?? filters.ref ?? filters.query;
+				const story = typeof needle !== 'string' || needle === '' ? undefined : state.stories.find((entry) => entry.id === needle
+					|| sameStoryKey(entry.key, needle)
+					|| (entry.ref !== '' && entry.ref === normalizeRef(needle)));
 				if (story === undefined) return { view, story: null };
-				return { view, story, project: state.projects.find((project) => project.id === story.projectId) ?? null, board: state.boards.find((board) => board.id === story.boardId) ?? null };
+				return {
+					view,
+					story,
+					project: state.projects.find((project) => project.id === story.projectId) ?? null,
+					board: boardOfStory(story),
+					epic: state.epics.find((epic) => epic.projectId === story.projectId && epic.ref === story.epicRef) ?? null,
+					theme: state.themes.find((theme) => theme.projectId === story.projectId && theme.ref === story.themeRef) ?? null
+				};
 			}
 			case 'board': {
 				const board = state.boards.find((entry) => entry.id === (filters.boardId ?? ''));
@@ -1595,6 +3204,239 @@ export class StoryBoardStore {
 					project: state.projects.find((project) => project.id === board.projectId) ?? null,
 					stories: state.stories.filter((story) => story.boardId === board.id).sort((left, right) => left.rank - right.rank),
 					wip: boardWip(state, board.id)
+				};
+			}
+			case 'research': {
+				const product = state.products.find((entry) => entry.id === productId)
+					?? (productId === '' ? state.products[0] : undefined);
+				if (product === undefined) return { view, product: null, personas: [], features: [], insights: [], sources: [], stories: [] };
+				const discovery = state.stories.filter((story) => story.stage === 'discovery'
+					&& state.projects.some((project) => project.id === story.projectId && project.productId === product.id));
+				return {
+					view,
+					product,
+					personas: state.personas.filter((entry) => entry.productId === product.id),
+					features: state.features.filter((entry) => entry.productId === product.id).map((feature) => ({
+						...feature,
+						stories: discovery.filter((story) => story.featureRefs.includes(feature.ref)).map(storySummary)
+					})),
+					insights: state.insights.filter((entry) => entry.productId === product.id),
+					sources: state.sources.filter((entry) => entry.productId === product.id),
+					stories: discovery.map(storySummary),
+					stats: {
+						personas: state.personas.filter((entry) => entry.productId === product.id).length,
+						features: state.features.filter((entry) => entry.productId === product.id).length,
+						insights: state.insights.filter((entry) => entry.productId === product.id).length,
+						sources: state.sources.filter((entry) => entry.productId === product.id).length,
+						stories: discovery.length
+					}
+				};
+			}
+			case 'planning': {
+				// Without an explicit project, prefer the one that actually carries a
+				// plan: a research import also creates a project, and answering with
+				// the empty "产品发现" project would look like the import failed.
+				const planCarrier = (entry) => (entry.planning?.objective ?? '') !== ''
+					|| entry.impactMap !== null
+					|| state.epics.some((epic) => epic.projectId === entry.id)
+					|| state.storyMaps.some((map) => map.projectId === entry.id);
+				const project = state.projects.find((entry) => entry.id === projectId)
+					?? (productId !== ''
+						? state.projects.filter((entry) => entry.productId === productId).find(planCarrier)
+							?? state.projects.find((entry) => entry.productId === productId)
+						: projectId === '' ? state.projects.find(planCarrier) ?? state.projects[0] : undefined);
+				if (project === undefined) return { view, project: null, journeys: [], storyMaps: [], themes: [], epics: [] };
+				return {
+					view,
+					project,
+					product: state.products.find((product) => product.id === project.productId) ?? null,
+					planning: project.planning,
+					actors: project.actors,
+					impactMap: project.impactMap,
+					journeys: state.journeys.filter((entry) => entry.projectId === project.id),
+					storyMaps: state.storyMaps.filter((entry) => entry.projectId === project.id),
+					themes: state.themes.filter((entry) => entry.projectId === project.id).map((theme) => ({
+						...theme,
+						epics: state.epics.filter((epic) => epic.projectId === project.id && epic.themeRef === theme.ref).map((epic) => epic.ref)
+					})),
+					epics: state.epics.filter((entry) => entry.projectId === project.id).map((epic) => ({
+						...epic,
+						stories: state.stories.filter((story) => story.projectId === project.id && story.epicRef === epic.ref).map(storySummary)
+					})),
+					sources: state.sources.filter((entry) => entry.productId === project.productId),
+					boards: state.boards.filter((entry) => entry.projectId === project.id).map((board) => ({
+						id: board.id,
+						name: board.name,
+						kind: board.kind,
+						releaseRef: board.releaseRef,
+						stories: state.stories.filter((story) => story.boardId === board.id).length
+					}))
+				};
+			}
+			case 'storymap': {
+				const mapCarrier = (entry) => state.storyMaps.some((map) => map.projectId === entry.id);
+				const project = state.projects.find((entry) => entry.id === projectId)
+					?? (productId !== ''
+						? state.projects.filter((entry) => entry.productId === productId).find(mapCarrier)
+							?? state.projects.find((entry) => entry.productId === productId)
+						: state.projects.find(mapCarrier) ?? state.projects[0]);
+				if (project === undefined) return { view, project: null, columns: [], rows: [], unmapped: [] };
+				const maps = state.storyMaps.filter((entry) => entry.projectId === project.id);
+				const map = maps.find((entry) => entry.journeyRef === normalizeRef(filters.journeyRef)) ?? maps[0];
+				if (map === undefined) return { view, project, storyMap: null, columns: [], rows: [], unmapped: [] };
+				const projectStories = state.stories.filter((story) => story.projectId === project.id && story.stage !== 'discovery');
+				const byRef = (ref) => projectStories.find((story) => story.ref === ref || sameStoryKey(story.key, ref));
+				const columns = map.backbone.map((activity) => ({
+					ref: activity.ref,
+					name: activity.name,
+					order: activity.order,
+					stageRefs: activity.stageRefs,
+					tasks: activity.tasks.map((task) => ({ ref: task.ref, name: task.name, order: task.order, storyRefs: task.storyRefs }))
+				}));
+				const rows = map.releaseSlices.map((slice) => ({
+					ref: slice.ref,
+					name: slice.name,
+					sequence: slice.sequence,
+					intent: slice.intent,
+					userOutcome: slice.userOutcome,
+					excludedScope: slice.excludedScope,
+					basis: slice.basis,
+					board: state.boards.find((board) => board.projectId === project.id && board.releaseRef === slice.ref) ?? null,
+					// A cell is (task, slice): the story sits under a backbone task and
+					// is part of this horizontal cut. Anything else stays in `unmapped`.
+					cells: columns.flatMap((column) => column.tasks.map((task) => ({
+						activityRef: column.ref,
+						taskRef: task.ref,
+						stories: slice.includedStoryRefs
+							.map(byRef)
+							.filter((story) => story !== undefined && story.taskRef === task.ref)
+							.map(storySummary)
+					}))),
+					stories: slice.includedStoryRefs.map(byRef).filter((story) => story !== undefined).map(storySummary)
+				}));
+				const placedRefs = new Set();
+				for (const slice of map.releaseSlices) for (const ref of slice.includedStoryRefs) placedRefs.add(ref);
+				const unmapped = projectStories
+					.filter((story) => story.ref === '' || placedRefs.has(story.ref) !== true || story.taskRef === '')
+					.map(storySummary);
+				return {
+					view,
+					project,
+					journey: state.journeys.find((journey) => journey.projectId === project.id && journey.ref === map.journeyRef) ?? null,
+					storyMap: map,
+					walkingSkeleton: map.walkingSkeleton,
+					columns,
+					rows,
+					unmapped
+				};
+			}
+			case 'review': {
+				const kind = textOf(filters.kind, 20);
+				const statusFilter = textOf(filters.status, 40);
+				const inProject = (entry) => projectId === '' || entry.projectId === projectId;
+				const wanted = (record) => statusFilter === ''
+					? true
+					: statusFilter === 'pending'
+						? record.status !== 'approved'
+						: record.status === statusFilter;
+				const items = [];
+				if (kind === '' || kind === 'story') {
+					for (const story of state.stories) {
+						if (story.stage === 'discovery' || inProject(story) !== true) continue;
+						const status = story.review?.status ?? 'needs_review';
+						if (wanted({ status }) !== true) continue;
+						items.push({
+							kind: 'story',
+							id: story.id,
+							key: story.key,
+							ref: story.ref,
+							title: story.title,
+							status,
+							review: story.review,
+							readiness: story.readiness,
+							epicRef: story.epicRef,
+							themeRef: story.themeRef,
+							acCount: story.acceptanceCriteria.length,
+							invest: story.invest?.overall ?? null,
+							board: boardOfStory(story),
+							updatedAt: story.updatedAt
+						});
+					}
+				}
+				if (kind === '' || kind === 'epic') {
+					for (const epic of state.epics) {
+						if (inProject(epic) !== true) continue;
+						const status = epic.review?.status ?? 'needs_review';
+						if (wanted({ status }) !== true) continue;
+						items.push({
+							kind: 'epic',
+							id: epic.id,
+							key: epic.ref,
+							ref: epic.ref,
+							title: epic.title,
+							status,
+							review: epic.review,
+							decompositionStatus: epic.decompositionStatus,
+							childCount: state.stories.filter((story) => story.projectId === epic.projectId && story.epicRef === epic.ref).length,
+							updatedAt: epic.updatedAt
+						});
+					}
+				}
+				if (kind === '' || kind === 'theme') {
+					for (const theme of state.themes) {
+						if (inProject(theme) !== true) continue;
+						const status = theme.review?.status ?? 'needs_review';
+						if (wanted({ status }) !== true) continue;
+						items.push({
+							kind: 'theme',
+							id: theme.id,
+							key: theme.ref,
+							ref: theme.ref,
+							title: theme.name,
+							status,
+							review: theme.review,
+							epicCount: state.epics.filter((epic) => epic.projectId === theme.projectId && epic.themeRef === theme.ref).length,
+							updatedAt: theme.updatedAt
+						});
+					}
+				}
+				const counts = {
+					stories: items.filter((item) => item.kind === 'story').length,
+					epics: items.filter((item) => item.kind === 'epic').length,
+					themes: items.filter((item) => item.kind === 'theme').length
+				};
+				return { view, items, counts, total: items.length };
+			}
+			case 'epic': {
+				const epic = state.epics.find((entry) => entry.id === (filters.id ?? '') || (filters.ref !== undefined && entry.ref === normalizeRef(filters.ref)));
+				if (epic === undefined) return { view, epic: null, stories: [] };
+				return {
+					view,
+					epic,
+					theme: state.themes.find((theme) => theme.projectId === epic.projectId && theme.ref === epic.themeRef) ?? null,
+					stories: state.stories.filter((story) => story.projectId === epic.projectId && story.epicRef === epic.ref).sort((left, right) => left.rank - right.rank)
+				};
+			}
+			case 'theme': {
+				const theme = state.themes.find((entry) => entry.id === (filters.id ?? '') || (filters.ref !== undefined && entry.ref === normalizeRef(filters.ref)));
+				if (theme === undefined) return { view, theme: null, epics: [] };
+				return {
+					view,
+					theme,
+					epics: state.epics.filter((epic) => epic.projectId === theme.projectId && epic.themeRef === theme.ref),
+					stories: state.stories.filter((story) => story.projectId === theme.projectId && story.themeRef === theme.ref).map(storySummary)
+				};
+			}
+			case 'journey': {
+				const journey = state.journeys.find((entry) => entry.id === (filters.id ?? '') || (filters.ref !== undefined && entry.ref === normalizeRef(filters.ref)));
+				if (journey === undefined) return { view, journey: null };
+				return {
+					view,
+					journey,
+					stories: state.stories.filter((story) => story.projectId === journey.projectId && story.journeyRef === journey.ref).map((story) => ({
+						...storySummary(story),
+						stageRef: story.stageRef
+					}))
 				};
 			}
 			default:

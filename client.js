@@ -586,6 +586,411 @@ window.__ModuleLoader__.load({
 		};
 
 		/** Translate one key with `{name}` interpolation; unknown keys stay visible. */
+		/* ------------------------------------------------------------------ */
+		/* Discovery → delivery dictionaries                                  */
+		/* ------------------------------------------------------------------ */
+
+		const DICT_EXTRA = {
+			zh: {
+				'tabs.research': '研究',
+				'tabs.plan': '规划',
+				'tabs.map': '故事地图',
+				'tabs.review': '评审',
+				'common.approve': '通过',
+				'common.requestChanges': '退回',
+				'common.reset': '重置',
+				'common.import': '导入',
+				'common.run': '运行',
+				'common.copy': '复制',
+				'common.pending': '待处理',
+				'common.noneYet': '暂无',
+				'common.optional': '可选',
+				'common.view': '查看',
+				'review.draft': '草稿',
+				'review.needs_review': '待评审',
+				'review.changes_requested': '需修改',
+				'review.approved': '已通过',
+				'review.pending': '待处理',
+				'review.title': '评审队列',
+				'review.hint': '产品经理逐条审核用户故事、史诗与主题。通过 = 认可卡片与验收标准；退回 = 需要补故事细节。未通过的故事进入迭代时会收到 DoR 警告。',
+				'review.empty': '评审队列是空的',
+				'review.emptyHint': '导入研究/规划产物后，待评审的故事、史诗和主题会出现在这里。',
+				'review.kind.all': '全部',
+				'review.kind.story': '用户故事',
+				'review.kind.epic': '史诗',
+				'review.kind.theme': '主题',
+				'review.status.all': '全部状态',
+				'review.ac': '{n} 条 AC',
+				'review.invest': 'INVEST',
+				'review.readiness': '精化状态',
+				'review.note': '评审备注',
+				'review.notePlaceholder': '为什么退回？需要补什么？（可留空）',
+				'review.approvedBy': '{who} 通过 · {at}',
+				'review.none': '尚未评审',
+				'review.counts': '{stories} 条故事 · {epics} 个史诗 · {themes} 个主题',
+				'research.title': '产品研究',
+				'research.empty': '还没有产品研究',
+				'research.emptyHint': '导入 product-research.json，或从一次竞品剖析开始：能力组、JTBD、角色、证据来源都会落到这里。',
+				'research.emptyHint2': '导入 product-research.json 后，能力组、JTBD、角色与证据来源会显示在这里。',
+				'research.positioning': '产品定位',
+				'research.jtbd': '产品级 JTBD',
+				'research.coreJob': '核心工作',
+				'research.functional': '功能型工作',
+				'research.emotional': '情感型工作',
+				'research.social': '社会型工作',
+				'research.strategy': '策略假设',
+				'research.personas': '角色',
+				'research.features': '能力组',
+				'research.insights': '跨能力洞察',
+				'research.sources': '证据来源',
+				'research.notes': '研究口径',
+				'research.notInScope': '不在范围内',
+				'research.capability': '产品能力',
+				'research.trigger': '用户触发',
+				'research.pain': '用户痛点',
+				'research.userMotivation': '用户动机',
+				'research.designPrinciples': '设计原则',
+				'research.version': '版本 {version}',
+				'research.platform': '平台',
+				'research.publisher': '发行方',
+				'research.asOf': '研究日期 {date}',
+				'research.noPersonas': '还没有角色',
+				'research.noFeatures': '还没有能力组',
+				'research.noInsights': '还没有洞察',
+				'research.noSources': '还没有来源',
+				'research.discovery': '初始用户故事',
+				'research.import': '导入产物',
+				'research.tier': '可用层级',
+				'research.designPrinciple': '原则',
+				'plan.title': '规划',
+				'plan.empty': '还没有规划',
+				'plan.emptyHint': '导入 agile-planning.json 后，Impact Map、旅程、故事地图、主题与史诗会显示在这里。',
+				'plan.background': '规划背景',
+				'plan.objective': '目标',
+				'plan.scope': '范围',
+				'plan.assumptions': '假设',
+				'plan.exclusions': '排除项',
+				'plan.mode': '模式',
+				'plan.impact': 'Impact Map',
+				'plan.goal': '目标 (Goal)',
+				'plan.basis': '依据',
+				'plan.metric': '度量',
+				'plan.target': '目标值',
+				'plan.actors': '角色 (Actors)',
+				'plan.impacts': '行为改变 (Impacts)',
+				'plan.deliverables': '交付物 (Deliverables)',
+				'plan.journeys': '用户旅程',
+				'plan.themes': '主题',
+				'plan.epics': '史诗',
+				'plan.releases': '发布切片',
+				'plan.walkingSkeleton': 'Walking Skeleton',
+				'plan.validationGoal': '验证目标',
+				'plan.steps': '端到端步骤',
+				'plan.excludedScope': '排除范围',
+				'plan.desiredOutcome': '期望结果',
+				'plan.decomposition': '拆分状态',
+				'plan.children': '子故事',
+				'plan.noImpact': '还没有 Impact Map',
+				'plan.noJourneys': '还没有用户旅程',
+				'plan.noThemes': '还没有主题',
+				'plan.noEpics': '还没有史诗',
+				'plan.noReleases': '还没有发布切片',
+				'plan.stage': '阶段',
+				'plan.openBoard': '打开发布看板',
+				'map.title': '故事地图',
+				'map.empty': '还没有故事地图',
+				'map.emptyHint': '故事地图把故事按「用户活动 → 任务」横向排列、按发布切片纵向切片。导入 agile-planning.json 后自动生成。',
+				'map.unmapped': '未上地图的故事',
+				'map.unmappedHint': '这些故事还没有挂到任何骨架任务或发布切片上——通常是缺口，也可能是尚未排期的候选。',
+				'map.skeleton': 'Walking Skeleton',
+				'map.release': '发布切片',
+				'map.sequence': '切片 {n}',
+				'map.noSkeleton': '本次规划没有声明 Walking Skeleton。',
+				'story.trace': '来源与追溯',
+				'story.reviewSection': '评审',
+				'story.conversation': '3C · 对话',
+				'story.invest': 'INVEST',
+				'story.statement': '卡片原文',
+				'story.stage': '阶段',
+				'story.format': '格式',
+				'story.persona': '角色',
+				'story.theme': '主题',
+				'story.release': '发布切片',
+				'story.features': '能力组',
+				'story.sources': '来源',
+				'story.origins': '来源故事',
+				'story.journey': '旅程',
+				'story.task': '故事地图位置',
+				'story.evidence': '证据依据',
+				'story.readiness': '精化状态',
+				'story.context': '上下文',
+				'story.businessRules': '业务规则',
+				'story.edgeCases': '边界与异常',
+				'story.assumptions': '假设',
+				'story.questions': '待决问题',
+				'story.dependencies': '依赖',
+				'story.notPrioritized': '未排优先级',
+				'story.noConversation': '这条故事还没有 3C 对话记录。',
+				'import.artifactTitle': '导入研究 / 规划产物',
+				'import.artifactDesc': '直接导入 product-discovery-toolkit 产出的两份 JSON，或从一次竞品剖析开始生成它们。',
+				'import.modeJson': '导入 JSON 产物',
+				'import.modeDiscovery': '从竞品剖析开始',
+				'import.artifactPath': '产物文件路径',
+				'import.artifactPathHint': 'product-research.json 或 agile-planning.json 的完整路径（自动识别类型）。',
+				'import.artifactProduct': '产品名（可选）',
+				'import.artifactProject': '项目名（可选）',
+				'import.artifactBoards': '把每个发布切片建成「发布看板」',
+				'import.artifactRun': '导入',
+				'import.artifactDone': '导入完成',
+				'import.discoveryProduct': '产品 / 竞品名称',
+				'import.discoveryUrl': '官方入口（可选）',
+				'import.discoveryFocus': '重点关注（可选）',
+				'import.discoveryCompose': '生成闭环提示词',
+				'import.discoveryPromptHint': '提示词会要求模型先跑 product-discovery-toolkit 产出两份 JSON，再调用 story_board_import 落板，最后把评审交回给你。',
+				'import.discoveryRun': '在 DSH 中运行',
+				'import.discoveryNeedProduct': '请先填写产品名称',
+				'import.needPath': '请先填写产物文件路径',
+				'import.result': '新增 {stories} 条故事、{epics} 个史诗、{themes} 个主题、{boards} 块看板；{pending} 条待评审。',
+				'toast.reviewed': '已通过',
+				'toast.returned': '已退回修改',
+				'toast.imported': '导入完成',
+				'activity.artifactResearch': '导入了产品研究',
+				'activity.artifactPlanning': '导入了敏捷规划',
+				'activity.storyApproved': '通过了故事评审',
+				'activity.storyChangesRequested': '退回了故事评审',
+				'activity.storyNeedsReview': '重置了故事评审',
+				'activity.storyRefined': '更新了精化状态',
+				'activity.epicCreated': '创建了史诗',
+				'activity.epicUpdated': '更新了史诗',
+				'activity.epicDeleted': '删除了史诗',
+				'activity.epicApproved': '通过了史诗评审',
+				'activity.epicChangesRequested': '退回了史诗评审',
+				'activity.epicNeedsReview': '重置了史诗评审',
+				'activity.themeCreated': '创建了主题',
+				'activity.themeUpdated': '更新了主题',
+				'activity.themeDeleted': '删除了主题',
+				'activity.themeApproved': '通过了主题评审',
+				'activity.themeChangesRequested': '退回了主题评审',
+				'activity.themeNeedsReview': '重置了主题评审',
+				'activity.journeyCreated': '创建了旅程',
+				'activity.journeyUpdated': '更新了旅程',
+				'activity.journeyDeleted': '删除了旅程',
+				'activity.personaCreated': '创建了角色',
+				'activity.personaUpdated': '更新了角色',
+				'activity.personaDeleted': '删除了角色',
+				'activity.featureCreated': '创建了能力组',
+				'activity.featureUpdated': '更新了能力组',
+				'activity.featureDeleted': '删除了能力组',
+				'activity.sourceCreated': '创建了来源',
+				'activity.sourceUpdated': '更新了来源',
+				'activity.sourceDeleted': '删除了来源',
+				'activity.insightCreated': '创建了洞察',
+				'activity.insightUpdated': '更新了洞察',
+				'activity.insightDeleted': '删除了洞察',
+				'activity.projectImpactUpdated': '更新了 Impact Map'
+			},
+			en: {
+				'tabs.research': 'Research',
+				'tabs.plan': 'Planning',
+				'tabs.map': 'Story map',
+				'tabs.review': 'Review',
+				'common.approve': 'Approve',
+				'common.requestChanges': 'Return',
+				'common.reset': 'Reset',
+				'common.import': 'Import',
+				'common.run': 'Run',
+				'common.copy': 'Copy',
+				'common.pending': 'Pending',
+				'common.noneYet': 'None yet',
+				'common.optional': 'optional',
+				'common.view': 'View',
+				'review.draft': 'Draft',
+				'review.needs_review': 'Needs review',
+				'review.changes_requested': 'Changes requested',
+				'review.approved': 'Approved',
+				'review.pending': 'Pending',
+				'review.title': 'Review queue',
+				'review.hint': 'The product manager reviews every story, epic and theme. Approve = the card and its acceptance criteria are agreed; return = the story needs more detail. An unapproved story committed to a board raises a DoR warning.',
+				'review.empty': 'The review queue is empty',
+				'review.emptyHint': 'After importing research or planning artifacts, stories, epics and themes awaiting review appear here.',
+				'review.kind.all': 'All',
+				'review.kind.story': 'Stories',
+				'review.kind.epic': 'Epics',
+				'review.kind.theme': 'Themes',
+				'review.status.all': 'Any status',
+				'review.ac': '{n} AC',
+				'review.invest': 'INVEST',
+				'review.readiness': 'Readiness',
+				'review.note': 'Review note',
+				'review.notePlaceholder': 'Why return it? What is missing? (optional)',
+				'review.approvedBy': 'Approved by {who} · {at}',
+				'review.none': 'Not reviewed',
+				'review.counts': '{stories} stories · {epics} epics · {themes} themes',
+				'research.title': 'Product research',
+				'research.empty': 'No product research yet',
+				'research.emptyHint': 'Import product-research.json, or start from a competitor teardown: capability groups, JTBD, personas and the evidence registry land here.',
+				'research.emptyHint2': 'Import product-research.json to see capability groups, JTBD, personas and sources here.',
+				'research.positioning': 'Positioning',
+				'research.jtbd': 'Product-level JTBD',
+				'research.coreJob': 'Core job',
+				'research.functional': 'Functional jobs',
+				'research.emotional': 'Emotional jobs',
+				'research.social': 'Social jobs',
+				'research.strategy': 'Strategy hypothesis',
+				'research.personas': 'Personas',
+				'research.features': 'Capability groups',
+				'research.insights': 'Cross-feature insights',
+				'research.sources': 'Sources',
+				'research.notes': 'Research notes',
+				'research.notInScope': 'Not in scope',
+				'research.capability': 'Capability',
+				'research.trigger': 'User trigger',
+				'research.pain': 'User pain',
+				'research.userMotivation': 'User motivation',
+				'research.designPrinciples': 'Design principles',
+				'research.version': 'Version {version}',
+				'research.platform': 'Platform',
+				'research.publisher': 'Publisher',
+				'research.asOf': 'Researched {date}',
+				'research.noPersonas': 'No personas yet',
+				'research.noFeatures': 'No capability groups yet',
+				'research.noInsights': 'No insights yet',
+				'research.noSources': 'No sources yet',
+				'research.discovery': 'Initial stories',
+				'research.import': 'Import artifact',
+				'research.tier': 'Tier',
+				'research.designPrinciple': 'Principle',
+				'plan.title': 'Planning',
+				'plan.empty': 'No planning yet',
+				'plan.emptyHint': 'Import agile-planning.json to see the impact map, journeys, story map, themes and epics here.',
+				'plan.background': 'Planning context',
+				'plan.objective': 'Objective',
+				'plan.scope': 'Scope',
+				'plan.assumptions': 'Assumptions',
+				'plan.exclusions': 'Exclusions',
+				'plan.mode': 'Mode',
+				'plan.impact': 'Impact map',
+				'plan.goal': 'Goal',
+				'plan.basis': 'Basis',
+				'plan.metric': 'Metric',
+				'plan.target': 'Target',
+				'plan.actors': 'Actors',
+				'plan.impacts': 'Behaviour changes',
+				'plan.deliverables': 'Deliverables',
+				'plan.journeys': 'User journeys',
+				'plan.themes': 'Themes',
+				'plan.epics': 'Epics',
+				'plan.releases': 'Release slices',
+				'plan.walkingSkeleton': 'Walking skeleton',
+				'plan.validationGoal': 'Validation goal',
+				'plan.steps': 'End-to-end steps',
+				'plan.excludedScope': 'Excluded scope',
+				'plan.desiredOutcome': 'Desired outcome',
+				'plan.decomposition': 'Decomposition',
+				'plan.children': 'Child stories',
+				'plan.noImpact': 'No impact map yet',
+				'plan.noJourneys': 'No journeys yet',
+				'plan.noThemes': 'No themes yet',
+				'plan.noEpics': 'No epics yet',
+				'plan.noReleases': 'No release slices yet',
+				'plan.stage': 'Stage',
+				'plan.openBoard': 'Open release board',
+				'map.title': 'Story map',
+				'map.empty': 'No story map yet',
+				'map.emptyHint': 'A story map lays stories out by user activity → task horizontally and by release slice vertically. It appears after importing agile-planning.json.',
+				'map.unmapped': 'Stories not on the map',
+				'map.unmappedHint': 'These stories are not attached to any backbone task or release slice — usually a gap, sometimes an unscheduled candidate.',
+				'map.skeleton': 'Walking skeleton',
+				'map.release': 'Release slice',
+				'map.sequence': 'Slice {n}',
+				'map.noSkeleton': 'This plan does not declare a walking skeleton.',
+				'story.trace': 'Traceability',
+				'story.reviewSection': 'Review',
+				'story.conversation': '3C · Conversation',
+				'story.invest': 'INVEST',
+				'story.statement': 'Card statement',
+				'story.stage': 'Stage',
+				'story.format': 'Format',
+				'story.persona': 'Persona',
+				'story.theme': 'Theme',
+				'story.release': 'Release slice',
+				'story.features': 'Capabilities',
+				'story.sources': 'Sources',
+				'story.origins': 'Origin stories',
+				'story.journey': 'Journey',
+				'story.task': 'Story-map position',
+				'story.evidence': 'Evidence basis',
+				'story.readiness': 'Readiness',
+				'story.context': 'Context',
+				'story.businessRules': 'Business rules',
+				'story.edgeCases': 'Edge cases',
+				'story.assumptions': 'Assumptions',
+				'story.questions': 'Open questions',
+				'story.dependencies': 'Dependencies',
+				'story.notPrioritized': 'Not prioritised',
+				'story.noConversation': 'This story has no 3C conversation recorded yet.',
+				'import.artifactTitle': 'Import research / planning artifacts',
+				'import.artifactDesc': 'Import the two JSON artifacts produced by product-discovery-toolkit, or start a teardown to generate them.',
+				'import.modeJson': 'Import JSON artifact',
+				'import.modeDiscovery': 'Start a discovery',
+				'import.artifactPath': 'Artifact file path',
+				'import.artifactPathHint': 'Full path to product-research.json or agile-planning.json (type is auto-detected).',
+				'import.artifactProduct': 'Product name (optional)',
+				'import.artifactProject': 'Project name (optional)',
+				'import.artifactBoards': 'Turn each release slice into a release board',
+				'import.artifactRun': 'Import',
+				'import.artifactDone': 'Import finished',
+				'import.discoveryProduct': 'Product / competitor',
+				'import.discoveryUrl': 'Official entry point (optional)',
+				'import.discoveryFocus': 'Focus (optional)',
+				'import.discoveryCompose': 'Compose the closed-loop prompt',
+				'import.discoveryPromptHint': 'The prompt asks the model to run product-discovery-toolkit, write both JSON artifacts, import them with story_board_import, and hand review back to you.',
+				'import.discoveryRun': 'Run in DSH',
+				'import.discoveryNeedProduct': 'Enter the product name first',
+				'import.needPath': 'Enter the artifact path first',
+				'import.result': 'Created {stories} stories, {epics} epics, {themes} themes, {boards} boards; {pending} awaiting review.',
+				'toast.reviewed': 'Approved',
+				'toast.returned': 'Returned for changes',
+				'toast.imported': 'Imported',
+				'activity.artifactResearch': 'Imported product research',
+				'activity.artifactPlanning': 'Imported agile planning',
+				'activity.storyApproved': 'Approved a story',
+				'activity.storyChangesRequested': 'Returned a story',
+				'activity.storyNeedsReview': 'Reset a story review',
+				'activity.storyRefined': 'Updated readiness',
+				'activity.epicCreated': 'Created an epic',
+				'activity.epicUpdated': 'Updated an epic',
+				'activity.epicDeleted': 'Deleted an epic',
+				'activity.epicApproved': 'Approved an epic',
+				'activity.epicChangesRequested': 'Returned an epic',
+				'activity.epicNeedsReview': 'Reset an epic review',
+				'activity.themeCreated': 'Created a theme',
+				'activity.themeUpdated': 'Updated a theme',
+				'activity.themeDeleted': 'Deleted a theme',
+				'activity.themeApproved': 'Approved a theme',
+				'activity.themeChangesRequested': 'Returned a theme',
+				'activity.themeNeedsReview': 'Reset a theme review',
+				'activity.journeyCreated': 'Created a journey',
+				'activity.journeyUpdated': 'Updated a journey',
+				'activity.journeyDeleted': 'Deleted a journey',
+				'activity.personaCreated': 'Created a persona',
+				'activity.personaUpdated': 'Updated a persona',
+				'activity.personaDeleted': 'Deleted a persona',
+				'activity.featureCreated': 'Created a capability group',
+				'activity.featureUpdated': 'Updated a capability group',
+				'activity.featureDeleted': 'Deleted a capability group',
+				'activity.sourceCreated': 'Added a source',
+				'activity.sourceUpdated': 'Updated a source',
+				'activity.sourceDeleted': 'Removed a source',
+				'activity.insightCreated': 'Added an insight',
+				'activity.insightUpdated': 'Updated an insight',
+				'activity.insightDeleted': 'Removed an insight',
+				'activity.projectImpactUpdated': 'Updated the impact map'
+			}
+		};
+		Object.assign(DICT.zh, DICT_EXTRA.zh);
+		Object.assign(DICT.en, DICT_EXTRA.en);
+
 		function translate(dict, key, vars) {
 			const raw = dict[key] ?? key;
 			if (vars === undefined) return raw;
@@ -789,6 +1194,58 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 .sb-form-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sb-form-section-title{font-size:11.5px;font-weight:650;color:var(--dsw-alias-label-primary)}
 .sb-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sb-section{margin-bottom:12px}
+.sb-section-hint{font-size:10.5px;color:var(--dsw-alias-label-tertiary);line-height:1.65;margin:-4px 0 11px}
+.sb-kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:9px;padding:6px 0;border-top:1px solid var(--dsw-alias-border-l1);align-items:start}
+.sb-kv:first-child{border-top:none}
+.sb-kv-label{font-size:10px;letter-spacing:.03em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);padding-top:2px;overflow-wrap:anywhere}
+.sb-kv-value{font-size:12px;line-height:1.65;color:var(--dsw-alias-label-primary);min-width:0;overflow-wrap:anywhere}
+.sb-bullets{margin:3px 0 0;padding-left:16px;font-size:11.5px;line-height:1.7;color:var(--dsw-alias-label-secondary)}
+.sb-bullets li{margin:2px 0}
+.sb-chip-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.sb-chip{font:inherit;font-size:10.5px;line-height:1.7;padding:0 7px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);white-space:nowrap}
+button.sb-chip{cursor:pointer}
+button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
+.sb-linklike{font:inherit;font-size:12.5px;font-weight:600;padding:0;border:none;background:none;color:var(--dsw-alias-link);cursor:pointer;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-linklike:hover{text-decoration:underline}
+.sb-feature{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:11px 12px;display:flex;flex-direction:column;gap:2px;background:var(--dsw-alias-bg-layer-1);min-width:0}
+.sb-feature+.sb-feature,.sb-journey+.sb-feature{margin-top:8px}
+.sb-feature-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sb-feature-name{font-size:12.5px;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.sb-feature-text{font-size:11.5px;line-height:1.65;color:var(--dsw-alias-label-secondary);margin:4px 0}
+.sb-grid-3{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.sb-journey{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:11px 12px;margin-top:8px;background:var(--dsw-alias-bg-layer-1);min-width:0}
+.sb-stage-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:9px}
+.sb-stage{border-left:2px solid var(--dsw-alias-brand-primary);padding:1px 0 1px 9px;min-width:0}
+.sb-stage-name{font-size:11.5px;font-weight:650}
+.sb-stage-goal{font-size:10.5px;color:var(--dsw-alias-label-tertiary);margin:1px 0 4px}
+.sb-schip{display:inline-flex;align-items:center;gap:5px;max-width:100%;font:inherit;font-size:10.5px;line-height:1.6;padding:2px 7px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer}
+.sb-schip:hover{border-color:var(--dsw-alias-border-l3)}
+.sb-schip-key{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}
+.sb-schip-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+.sb-sdot{width:6px;height:6px;border-radius:999px;flex:none}
+.sb-sdot-warn{background:var(--dsw-alias-state-warn-primary)}
+.sb-sdot-danger{background:var(--dsw-alias-state-error-primary)}
+.sb-sdot-success{background:var(--dsw-alias-state-success-primary)}
+.sb-sdot-neutral{background:var(--dsw-alias-label-tertiary)}
+.sb-map-wrap{overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);max-height:min(60vh,620px)}
+.sb-map-grid{display:grid;min-width:720px}
+.sb-map-head{position:sticky;top:0;z-index:2;background:var(--dsw-alias-bg-base);border-bottom:1px solid var(--dsw-alias-border-l1)}
+.sb-map-cell{padding:8px;border-left:1px solid var(--dsw-alias-border-l1);border-top:1px solid var(--dsw-alias-border-l1);display:flex;flex-direction:column;gap:4px;min-height:58px;min-width:0}
+.sb-map-corner{padding:8px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--dsw-alias-label-tertiary);position:sticky;left:0;z-index:3;background:var(--dsw-alias-bg-base)}
+.sb-map-col{font-size:11px;font-weight:650;padding:7px 8px 0;min-height:17px}
+.sb-map-task{font-size:10.5px;color:var(--dsw-alias-label-tertiary);padding:0 8px 7px}
+.sb-map-rowhead{padding:8px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);position:sticky;left:0;z-index:2}
+.sb-map-rowname{font-size:11.5px;font-weight:650;line-height:1.4}
+.sb-map-rowmeta{font-size:10px;color:var(--dsw-alias-label-tertiary);margin-top:2px}
+.sb-review-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+.sb-review-row{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);margin-bottom:7px;min-width:0}
+.sb-review-main{flex:1;min-width:0}
+.sb-review-title{font-size:12.5px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.sb-review-sub{font-size:10.5px;color:var(--dsw-alias-label-tertiary);margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+.sb-review-actions{display:flex;align-items:center;gap:5px;flex:none;flex-wrap:wrap}
+.sb-inline-empty{font-size:11.5px;color:var(--dsw-alias-label-tertiary);padding:8px 0}
+.sb-tabs-sub{display:flex;gap:5px;margin-bottom:4px;flex-wrap:wrap}
 @media (max-width:900px){
   .sb-grid-2wide{grid-template-columns:1fr}
   .sb-head{padding:14px 16px 8px}
@@ -836,7 +1293,9 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 			state: async () => (await post('state', {})).value,
 			command: async (body) => post('command', body),
 			pickDirectory: async () => (await post('pick-directory', {})).value,
-			composeImport: async (body) => (await post('compose-import', body)).value
+			composeImport: async (body) => (await post('compose-import', body)).value,
+			importArtifact: async (body) => post('import-artifact', body),
+			composeDiscovery: async (body) => (await post('compose-discovery', body)).value
 		};
 
 		/**
@@ -936,6 +1395,9 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 
 		const STATUS_RANK = { backlog: 0, todo: 1, in_progress: 2, verify: 3, done: 4 };
 		const PRIORITY_ORDER = ['P0', 'P1', 'P2', 'P3'];
+		const READINESS_OPTIONS = ['draft', 'needs_conversation', 'refined', 'ready_for_development'];
+		const INVEST_KEYS = ['independent', 'negotiable', 'valuable', 'estimable', 'small', 'testable'];
+		const INVEST_TONE = { pass: 'success', needs_discussion: 'warn', fail: 'danger', not_assessed: 'neutral' };
 
 		function statusMeta(snapshot, id) {
 			return (snapshot?.meta?.statuses ?? []).find((status) => status.id === id);
@@ -1146,7 +1608,7 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 		}
 
 		function Priority({ value }) {
-			return h('span', { className: 'sb-priority', style: { color: PRIORITY_TONE[value] ?? 'var(--dsw-alias-label-tertiary)' } }, value);
+			return h('span', { className: 'sb-priority', style: { color: PRIORITY_TONE[value] ?? 'var(--dsw-alias-label-tertiary)' } }, value ?? '—');
 		}
 
 		function Avatar({ name }) {
@@ -1319,7 +1781,7 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 		/* Products                                                           */
 		/* ------------------------------------------------------------------ */
 
-		function Products({ snapshot, onNew, onImport, onEdit, onDelete, onManage, onOpenProject, t }) {
+		function Products({ snapshot, onNew, onImport, onImportArtifact, onEdit, onDelete, onManage, onOpenProject, t }) {
 			const products = snapshot.products;
 			const projects = snapshot.projects;
 			const boards = snapshot.boards;
@@ -1331,6 +1793,7 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 					hint: t('product.emptyHint'),
 					action: h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } },
 						h(Button, { variant: 'primary', icon: Icon.plus(13), onClick: onNew }, t('context.newProduct')),
+						h(Button, { icon: Icon.board(13), onClick: onImportArtifact }, t('research.import')),
 						h(Button, { icon: Icon.folder(13), onClick: onImport }, t('import.button')))
 				});
 			}
@@ -1339,6 +1802,7 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 				h('div', { className: 'sb-toolbar' },
 					h('span', { className: 'sb-toolbar-title' }, `${t('common.products')} · ${String(products.length)}`),
 					h('div', { className: 'sb-spacer' }),
+					h(Button, { size: 'sm', icon: Icon.board(12), onClick: onImportArtifact }, t('research.import')),
 					h(Button, { size: 'sm', icon: Icon.folder(12), onClick: onImport }, t('import.button')),
 					h(Button, { variant: 'primary', size: 'sm', icon: Icon.plus(12), onClick: onNew }, t('context.newProduct'))),
 				h('div', { className: 'sb-cards' }, products.map((product) => {
@@ -2228,13 +2692,13 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 		/* Story drawer                                                       */
 		/* ------------------------------------------------------------------ */
 
-		function StoryDrawer({ mode, story, context, snapshot, onClose, onSave, onDelete, busy, t }) {
+		function StoryDrawer({ mode, story, context, snapshot, onClose, onSave, onDelete, onReview, busy, t }) {
 			const [title, setTitle] = useState(story?.title ?? '');
 			const [asA, setAsA] = useState(story?.asA ?? '');
 			const [iWant, setIWant] = useState(story?.iWant ?? '');
 			const [soThat, setSoThat] = useState(story?.soThat ?? '');
 			const [criteria, setCriteria] = useState(() => (story?.acceptanceCriteria ?? []).map((entry) => ({ id: entry.id, text: entry.text, done: entry.done === true })));
-			const [priority, setPriority] = useState(story?.priority ?? 'P2');
+			const [priority, setPriority] = useState(story?.priority ?? '');
 			const [estimate, setEstimate] = useState(story?.estimate === null || story?.estimate === undefined ? '' : String(story.estimate));
 			const [assignee, setAssignee] = useState(story?.assignee ?? '');
 			const [epic, setEpic] = useState(story?.epic ?? '');
@@ -2243,6 +2707,8 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 			const [boardId, setBoardId] = useState(story?.boardId ?? context.board?.id ?? '');
 			const [blocked, setBlocked] = useState(story?.blocked === true);
 			const [blockedReason, setBlockedReason] = useState(story?.blockedReason ?? '');
+			const [readiness, setReadiness] = useState(story?.readiness ?? 'draft');
+			const [releaseRef, setReleaseRef] = useState(story?.releaseRef ?? '');
 			const [pendingDelete, setPendingDelete] = useState(false);
 
 			const valid = title.trim() !== '';
@@ -2250,6 +2716,50 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 				{ value: '', label: t('story.boardBacklog') },
 				...context.projectBoards.map((board) => ({ value: board.id, label: board.name }))
 			];
+			const releaseOptions = [
+				{ value: '', label: t('common.none') },
+				...(snapshot.storyMaps ?? [])
+					.filter((map) => map.projectId === context.project?.id)
+					.flatMap((map) => map.releaseSlices)
+					.map((slice) => ({ value: slice.ref, label: `${slice.ref} · ${slice.name}` }))
+			];
+			const personaLabel = (() => {
+				const ref = story?.personaRef ?? '';
+				if (ref === '') return '';
+				const persona = (snapshot.personas ?? []).find((entry) => entry.ref === ref);
+				const actor = (context.project?.actors ?? []).find((entry) => entry.ref === ref);
+				const name = persona?.name ?? actor?.name ?? '';
+				return name === '' ? ref : `${ref} · ${name}`;
+			})();
+			const epicLabel = (() => {
+				const ref = story?.epicRef ?? '';
+				if (ref === '') return '';
+				const epic = (snapshot.epics ?? []).find((entry) => entry.projectId === story.projectId && entry.ref === ref);
+				return epic === undefined ? ref : `${ref} · ${epic.title}`;
+			})();
+			const themeLabel = (() => {
+				const ref = story?.themeRef ?? '';
+				if (ref === '') return '';
+				const theme = (snapshot.themes ?? []).find((entry) => entry.projectId === story.projectId && entry.ref === ref);
+				return theme === undefined ? ref : `${ref} · ${theme.name}`;
+			})();
+			const releaseLabel = (() => {
+				const ref = story?.releaseRef ?? '';
+				if (ref === '') return '';
+				const slice = (snapshot.storyMaps ?? [])
+					.filter((map) => map.projectId === story.projectId)
+					.flatMap((map) => map.releaseSlices)
+					.find((entry) => entry.ref === ref);
+				return slice === undefined ? ref : `${ref} · ${slice.name}`;
+			})();
+			const featureLabels = (story?.featureRefs ?? []).map((ref) => {
+				const feature = (snapshot.features ?? []).find((entry) => entry.ref === ref);
+				return feature === undefined ? ref : `${ref} · ${feature.name}`;
+			});
+			const conversation = story?.conversation ?? {};
+			const hasConversation = [conversation.context, conversation.businessRules, conversation.edgeCases, conversation.assumptions, conversation.openQuestions, conversation.dependencyNotes]
+				.some((value) => Array.isArray(value) ? value.length > 0 : typeof value === 'string' && value !== '');
+			const investOverall = story?.invest?.overall?.status ?? 'not_assessed';
 
 			const save = () => {
 				if (valid !== true || busy === true) return;
@@ -2259,12 +2769,14 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 					iWant: iWant.trim(),
 					soThat: soThat.trim(),
 					acceptanceCriteria: criteria.filter((entry) => entry.text.trim() !== '').map((entry) => ({ id: entry.id, text: entry.text.trim(), done: entry.done === true })),
-					priority,
+					priority: priority === '' ? null : priority,
 					estimate: estimate === '' ? null : Number(estimate),
 					assignee: assignee.trim(),
 					epic: epic.trim(),
 					tags: tags.split(/[,，、]/).map((tag) => tag.trim()).filter((tag) => tag !== ''),
 					status,
+					readiness,
+					releaseRef,
 					boardId: boardId === '' ? null : boardId,
 					blocked,
 					blockedReason: blockedReason.trim()
@@ -2342,8 +2854,16 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 								h('select', { className: 'sb-input', value: boardId, onChange: (event) => setBoardId(event.target.value) },
 									boardOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label))))),
 						h('div', { className: 'sb-grid-2' },
+							h(Field, { label: t('story.readiness') },
+								h('select', { className: 'sb-input', value: readiness, onChange: (event) => setReadiness(event.target.value) },
+									READINESS_OPTIONS.map((value) => h('option', { key: value, value }, value)))),
+							h(Field, { label: t('story.release') },
+								h('select', { className: 'sb-input', value: releaseRef, onChange: (event) => setReleaseRef(event.target.value) },
+									releaseOptions.map((option) => h('option', { key: option.value, value: option.value }, option.label))))),
+						h('div', { className: 'sb-grid-2' },
 							h(Field, { label: t('story.priority') },
 								h('select', { className: 'sb-input', value: priority, onChange: (event) => setPriority(event.target.value) },
+									h('option', { value: '' }, t('story.notPrioritized')),
 									PRIORITY_ORDER.map((value) => h('option', { key: value, value }, value)))),
 							h(Field, { label: t('story.estimate') },
 								h('input', { className: 'sb-input', type: 'number', min: 0, max: 100, step: 0.5, value: estimate, onChange: (event) => setEstimate(event.target.value) }))),
@@ -2358,7 +2878,722 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 						blocked === true ? h('div', { className: 'sb-blocked-box' },
 							h(Field, { label: t('story.blockedReason') },
 								h('input', { className: 'sb-input', value: blockedReason, placeholder: t('story.blockedPlaceholder'), onChange: (event) => setBlockedReason(event.target.value) }))) : undefined),
+					mode === 'new' ? undefined : h('div', { className: 'sb-form-section' },
+						h('div', { className: 'sb-form-section-head' },
+							h('span', { className: 'sb-form-section-title' }, t('story.reviewSection')),
+							h(ReviewBadge, { status: reviewStatusOf(story), t })),
+						h('div', { className: 'sb-review-actions' },
+							onReview === undefined ? undefined : reviewStatusOf(story) === 'approved'
+								? h(Button, { size: 'sm', variant: 'ghost', onClick: () => onReview('story', story, 'reset') }, t('common.reset'))
+								: h(React.Fragment, null,
+									h(Button, { size: 'sm', icon: Icon.check(11), onClick: () => onReview('story', story, 'approve') }, t('common.approve')),
+									h(Button, { size: 'sm', variant: 'ghost', onClick: () => onReview('story', story, 'request_changes') }, t('common.requestChanges')))),
+						(story.review?.note ?? '') === '' ? undefined : h('div', { className: 'sb-field-hint' }, story.review.note)),
+					mode === 'new' ? undefined : h('div', { className: 'sb-form-section' },
+						h('div', { className: 'sb-form-section-head' }, h('span', { className: 'sb-form-section-title' }, t('story.trace'))),
+						(story.ref ?? '') === '' ? h('div', { className: 'sb-field-hint' }, t('common.noneYet')) : h(KV, { label: 'Ref', children: `${story.ref} · ${story.stage}` }),
+						h(KV, { label: t('story.format'), children: story.format }),
+						h(KV, { label: t('story.persona'), children: personaLabel }),
+						h(KV, { label: t('story.epic'), children: epicLabel }),
+						h(KV, { label: t('story.theme'), children: themeLabel }),
+						h(KV, { label: t('story.release'), children: releaseLabel }),
+						(story.featureRefs ?? []).length === 0 ? undefined : h(KV, { label: t('story.features'), children: h(Chips, { items: featureLabels }) }),
+						(story.sourceRefs ?? []).length === 0 ? undefined : h(KV, { label: t('story.sources'), children: h(Chips, { items: story.sourceRefs }) }),
+						(story.originRefs ?? []).length === 0 ? undefined : h(KV, { label: t('story.origins'), children: h(Chips, { items: story.originRefs }) }),
+						[story.journeyRef, story.stageRef, story.activityRef, story.taskRef].filter((entry) => typeof entry === 'string' && entry !== '').length === 0
+							? undefined
+							: h(KV, { label: t('story.task'), children: [story.journeyRef, story.stageRef, story.activityRef, story.taskRef].filter((entry) => typeof entry === 'string' && entry !== '').join(' / ') }),
+						(story.evidenceBasis ?? '') === '' ? undefined : h(KV, { label: t('story.evidence'), children: story.evidenceBasis }),
+						(story.statement ?? '') === '' ? undefined : h(KV, { label: t('story.statement'), children: story.statement })),
+					mode === 'new' ? undefined : h('div', { className: 'sb-form-section' },
+						h('div', { className: 'sb-form-section-head' }, h('span', { className: 'sb-form-section-title' }, t('story.conversation'))),
+						hasConversation === true
+							? h(React.Fragment, null,
+								h(KV, { label: t('story.context'), children: story.conversation.context }),
+								h(KV, { label: t('story.businessRules'), children: h(Bullets, { items: story.conversation.businessRules }) }),
+								h(KV, { label: t('story.edgeCases'), children: h(Bullets, { items: story.conversation.edgeCases }) }),
+								h(KV, { label: t('story.assumptions'), children: h(Bullets, { items: story.conversation.assumptions }) }),
+								h(KV, { label: t('story.questions'), children: h(Bullets, { items: story.conversation.openQuestions }) }),
+								h(KV, { label: t('story.dependencies'), children: h(Bullets, { items: story.conversation.dependencyNotes }) }))
+							: h('div', { className: 'sb-field-hint' }, t('story.noConversation'))),
+					mode === 'new' || story.invest === null || story.invest === undefined ? undefined : h('div', { className: 'sb-form-section' },
+						h('div', { className: 'sb-form-section-head' },
+							h('span', { className: 'sb-form-section-title' }, t('story.invest')),
+							h('span', { className: 'sb-badge' }, investOverall)),
+						INVEST_KEYS.map((key) => h(KV, {
+							key,
+							label: key,
+							children: h('span', null,
+								`${story.invest[key]?.status ?? 'not_assessed'}`,
+								(story.invest[key]?.rationale ?? '') === '' ? undefined : h('span', { className: 'sb-field-hint' }, ` · ${story.invest[key].rationale}`))
+						}))),
 					mode === 'new' ? undefined : h('div', { className: 'sb-field-hint' }, t('story.meta', { created: formatDate(story.createdAt), updated: formatDate(story.updatedAt) }))));
+		}
+
+		/* ------------------------------------------------------------------ */
+		/* Discovery → delivery views                                         */
+		/* ------------------------------------------------------------------ */
+
+		const REVIEW_TONE = {
+			draft: 'neutral',
+			needs_review: 'warn',
+			changes_requested: 'danger',
+			approved: 'success'
+		};
+
+		/** Normalise `review` (object or bare string) into a status id. */
+		function reviewStatusOf(entity) {
+			const status = entity?.review?.status ?? entity?.review;
+			return typeof status === 'string' && status !== '' ? status : 'needs_review';
+		}
+
+		function ReviewBadge({ status, t }) {
+			const tone = REVIEW_TONE[status] ?? 'neutral';
+			return h('span', { className: tone === 'neutral' ? 'sb-badge' : `sb-badge sb-badge-${tone}` }, t(`review.${status ?? 'needs_review'}`));
+		}
+
+		/** A titled panel used by every view below. */
+		function Section({ title, hint, actions, children }) {
+			return h('section', { className: 'sb-panel sb-section' },
+				h('div', { className: 'sb-panel-title' }, h('span', null, title), actions),
+				hint === undefined ? undefined : h('p', { className: 'sb-section-hint' }, hint),
+				children);
+		}
+
+		/** Read-only label/value row. */
+		function KV({ label, children }) {
+			if (children === undefined || children === null || children === '') return null;
+			return h('div', { className: 'sb-kv' },
+				h('span', { className: 'sb-kv-label' }, label),
+				h('div', { className: 'sb-kv-value' }, children));
+		}
+
+		function Bullets({ items }) {
+			const list = (items ?? []).filter((item) => typeof item === 'string' && item !== '');
+			if (list.length === 0) return null;
+			return h('ul', { className: 'sb-bullets' }, list.map((item, index) => h('li', { key: `${String(index)}-${item.slice(0, 24)}` }, item)));
+		}
+
+		function Chips({ items }) {
+			const list = (items ?? []).filter((item) => typeof item === 'string' && item !== '');
+			if (list.length === 0) return h('span', { className: 'sb-field-hint' }, '—');
+			return h('div', { className: 'sb-chip-row' }, list.map((item) => h('span', { key: item, className: 'sb-chip' }, item)));
+		}
+
+		/** One story as a compact chip that opens the drawer. */
+		function StoryChip({ story, onOpen }) {
+			const status = reviewStatusOf(story);
+			return h('button', {
+				type: 'button',
+				className: 'sb-schip',
+				onClick: () => onOpen(story),
+				title: `${story.key ?? story.ref ?? ''} · ${story.title}`
+			},
+				h('span', { className: 'sb-schip-key' }, story.key ?? story.ref ?? ''),
+				h('span', { className: 'sb-schip-title' }, story.title),
+				h('span', { className: `sb-sdot sb-sdot-${REVIEW_TONE[status] ?? 'neutral'}` }));
+		}
+
+		/* ------------------------------------------------------------ research */
+
+		function ResearchView({ snapshot, product, onImport, onOpenStory, onCreateProduct, t }) {
+			if (product === undefined) {
+				return h(Empty, {
+					title: t('research.empty'),
+					hint: t('research.emptyHint'),
+					action: h('div', { className: 'sb-hero-actions', style: { marginTop: 2 } },
+						h(Button, { variant: 'primary', icon: Icon.plus(12), onClick: onImport }, t('research.import')),
+						h(Button, { onClick: onCreateProduct }, t('overview.createProduct')))
+				});
+			}
+			const productId = product.id;
+			const personas = snapshot.personas.filter((entry) => entry.productId === productId);
+			const features = snapshot.features.filter((entry) => entry.productId === productId);
+			const insights = snapshot.insights.filter((entry) => entry.productId === productId);
+			const sources = snapshot.sources.filter((entry) => entry.productId === productId);
+			const discovery = snapshot.stories.filter((story) => story.stage === 'discovery'
+				&& snapshot.projects.some((project) => project.id === story.projectId && project.productId === productId));
+			const jtbd = product.productJtbd ?? {};
+			const notes = product.researchNotes ?? {};
+			const meta = [
+				product.currentVersion === '' ? undefined : t('research.version', { version: product.currentVersion }),
+				product.platform === '' ? undefined : product.platform,
+				product.publisher === '' ? undefined : product.publisher,
+				product.researchAsOf === '' ? undefined : t('research.asOf', { date: product.researchAsOf })
+			].filter((entry) => entry !== undefined);
+
+			return h('div', { className: 'sb-scroll' },
+				h('div', { className: 'sb-toolbar' },
+					h('span', { className: 'sb-toolbar-title' }, `${product.name} · ${t('research.title')}`),
+					meta.length === 0 ? undefined : h('div', { className: 'sb-chip-row' }, meta.map((entry) => h('span', { key: entry, className: 'sb-chip' }, entry))),
+					h('div', { className: 'sb-spacer' }),
+					h(Button, { variant: 'primary', size: 'sm', icon: Icon.plus(11), onClick: onImport }, t('research.import'))),
+				h('div', { className: 'sb-grid-2wide' },
+					h(Section, { title: t('research.positioning') },
+						h('p', { className: 'sb-feature-text', style: { whiteSpace: 'pre-wrap' } }, product.positioning === '' ? '—' : product.positioning),
+						h('div', { style: { marginTop: 10 } },
+							h(KV, { label: t('research.publisher') }, product.publisher),
+							h(KV, { label: t('research.platform') }, product.platform),
+							h(KV, { label: t('research.asOf'), children: product.researchAsOf }))),
+					h(Section, { title: t('research.notes') },
+						h(KV, { label: 'Scope' }, notes.scope),
+						h(KV, { label: 'Version' }, notes.versionInterpretation),
+						h(KV, { label: 'Access' }, notes.featureAccessCaveat),
+						h(KV, { label: 'Method' }, notes.analysisMethod),
+						h(KV, { label: t('research.notInScope') }, h(Bullets, { items: notes.notInScope })))),
+				h(Section, { title: t('research.jtbd') },
+					h(KV, { label: t('research.coreJob') }, jtbd.coreJob),
+					h('div', { className: 'sb-grid-2' },
+						h('div', null, h(KV, { label: t('research.functional') }, h(Bullets, { items: jtbd.functionalJobs }))),
+						h('div', null, h(KV, { label: t('research.emotional') }, h(Bullets, { items: jtbd.emotionalJobs })))),
+					h(KV, { label: t('research.social') }, h(Bullets, { items: jtbd.socialJobs })),
+					h(KV, { label: t('research.strategy') }, jtbd.strategyHypothesis)),
+				h(Section, { title: `${t('research.personas')} · ${String(personas.length)}` },
+					personas.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('research.noPersonas'))
+						: h('div', { className: 'sb-grid-3' }, personas.map((persona) => h('div', { key: persona.id, className: 'sb-feature' },
+							h('div', { className: 'sb-feature-head' },
+								h('span', { className: 'sb-key-chip' }, persona.ref),
+								h('span', { className: 'sb-feature-name' }, persona.name)),
+							persona.context === '' ? undefined : h('p', { className: 'sb-feature-text' }, persona.context),
+							h(KV, { label: t('research.coreJob'), children: h(Bullets, { items: persona.goals }) }),
+							h(KV, { label: t('research.pain'), children: h(Bullets, { items: persona.painPoints }) }))))),
+				h(Section, { title: `${t('research.features')} · ${String(features.length)}` },
+					features.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('research.noFeatures'))
+						: features.map((feature) => {
+							const stories = discovery.filter((story) => story.featureRefs.includes(feature.ref));
+							return h('div', { key: feature.id, className: 'sb-feature' },
+								h('div', { className: 'sb-feature-head' },
+									h('span', { className: 'sb-key-chip' }, feature.ref),
+									h('span', { className: 'sb-feature-name' }, feature.name),
+									feature.category === '' ? undefined : h('span', { className: 'sb-badge' }, feature.category),
+									feature.tier === '' ? undefined : h('span', { className: 'sb-badge sb-badge-success' }, feature.tier)),
+								h(KV, { label: t('research.capability') }, feature.capability),
+								h(KV, { label: t('research.trigger') }, feature.userTrigger),
+								h(KV, { label: t('research.pain') }, feature.userPain),
+								feature.jtbd?.when === '' ? undefined : h(KV, { label: 'JTBD' }, `${feature.jtbd.when} ${feature.jtbd.iWantTo} ${feature.jtbd.soICan}`),
+								h(KV, { label: t('research.userMotivation') }, feature.userMotivation),
+								feature.designPrinciples.length === 0 ? undefined : h(KV, { label: t('research.designPrinciples') }, h(Bullets, { items: feature.designPrinciples })),
+								stories.length === 0 ? undefined : h(KV, { label: t('research.discovery') },
+									h('div', { className: 'sb-chip-row' }, stories.map((story) => h(StoryChip, { key: story.id, story, onOpen: onOpenStory })))));
+						})),
+				h(Section, { title: t('research.insights') },
+					insights.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('research.noInsights'))
+						: insights.map((insight) => h('div', { key: insight.id, className: 'sb-feature' },
+							h('div', { className: 'sb-feature-head' },
+								h('span', { className: 'sb-key-chip' }, insight.ref),
+								h('span', { className: 'sb-feature-name' }, insight.insight)),
+							h(KV, { label: 'Evidence' }, insight.evidence),
+							h(KV, { label: 'Implication' }, insight.productImplication)))),
+				h(Section, { title: t('research.sources') },
+					sources.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('research.noSources'))
+						: h('div', { className: 'sb-list' }, sources.map((source) => h('div', { key: source.id, className: 'sb-list-row' },
+							h('span', { className: 'sb-key-chip' }, source.ref),
+							h('div', { className: 'sb-list-main' },
+								h('div', { className: 'sb-list-title' }, source.title),
+								h('div', { className: 'sb-list-sub' }, source.usedFor)),
+							typeof source.url === 'string' && /^https?:\/\//.test(source.url) === true
+								? h('a', { className: 'sb-code-row', href: source.url, target: '_blank', rel: 'noreferrer' }, h('span', { className: 'sb-code-text' }, source.publisher || source.url))
+								: undefined)))));
+		}
+
+		/* ----------------------------------------------------------- planning */
+
+		function ImpactMap({ snapshot, project, onOpenStory, t }) {
+			const map = project?.impactMap;
+			if (map === null || map === undefined) return h('div', { className: 'sb-inline-empty' }, t('plan.noImpact'));
+			const actors = project.actors ?? [];
+			const byRef = (ref) => snapshotStoryLookup(snapshot, ref);
+			return h('div', null,
+				h('div', { className: 'sb-feature' },
+					h('div', { className: 'sb-feature-head' },
+						h('span', { className: 'sb-feature-name' }, t('plan.goal')),
+						map.goal?.basis === undefined ? undefined : h('span', { className: 'sb-badge' }, map.goal.basis)),
+					h('p', { className: 'sb-feature-text' }, map.goal?.statement ?? ''),
+					h(KV, { label: t('plan.metric') }, map.goal?.metric),
+					h(KV, { label: t('plan.target') }, map.goal?.target)),
+				h('div', { className: 'sb-grid-2', style: { marginTop: 8 } },
+					h('div', null,
+						h('div', { className: 'sb-panel-title' }, t('plan.actors')),
+						actors.map((actor) => h('div', { key: actor.ref, className: 'sb-kv' },
+							h('span', { className: 'sb-kv-label' }, actor.ref),
+							h('div', { className: 'sb-kv-value' }, h('div', null, h('b', null, actor.name)), actor.context)))),
+					h('div', null,
+						h('div', { className: 'sb-panel-title' }, t('plan.impacts')),
+						(map.impacts ?? []).map((impact) => h('div', { key: impact.ref, className: 'sb-kv' },
+							h('span', { className: 'sb-kv-label' }, `${impact.ref} · ${impact.actorRef}`),
+							h('div', { className: 'sb-kv-value' },
+								h('div', null, impact.behaviorChange),
+								h('div', { className: 'sb-field-hint' }, impact.rationale)))))),
+				h('div', { className: 'sb-panel-title', style: { marginTop: 12 } }, t('plan.deliverables')),
+				(map.deliverables ?? []).map((deliverable) => h('div', { key: deliverable.ref, className: 'sb-kv' },
+					h('span', { className: 'sb-kv-label' }, deliverable.ref),
+					h('div', { className: 'sb-kv-value' },
+						h('div', null, deliverable.description),
+						h('div', { className: 'sb-chip-row' }, (deliverable.storyRefs ?? []).map((ref) => {
+							const story = byRef(ref);
+							return story === undefined
+								? h('span', { key: ref, className: 'sb-chip' }, ref)
+								: h(StoryChip, { key: ref, story, onOpen: onOpenStory });
+						}))))));
+		}
+
+		/** Story lookup used by plan view rows that only carry refs. */
+		let snapshotStoryCache = { snapshot: null, map: new Map() };
+		function snapshotStoryLookup(snapshot, ref) {
+			if (snapshotStoryCache.snapshot !== snapshot) {
+				const map = new Map();
+				for (const story of snapshot?.stories ?? []) {
+					if (typeof story.ref === 'string' && story.ref !== '') map.set(story.ref, story);
+					if (typeof story.key === 'string' && story.key !== '') map.set(story.key, story);
+				}
+				snapshotStoryCache = { snapshot, map };
+			}
+			return snapshotStoryCache.map.get(ref);
+		}
+
+		function PlanView({ snapshot, project, onOpenStory, onReview, onOpenBoard, onImport, onCreateProject, t }) {
+			if (project === undefined) {
+				return h(Empty, {
+					title: t('plan.empty'),
+					hint: t('plan.emptyHint'),
+					action: h('div', { className: 'sb-hero-actions', style: { marginTop: 2 } },
+						h(Button, { variant: 'primary', icon: Icon.plus(12), onClick: onImport }, t('research.import')),
+						h(Button, { onClick: onCreateProject }, t('context.newProject')))
+				});
+			}
+			const journeys = snapshot.journeys.filter((entry) => entry.projectId === project.id);
+			const themes = snapshot.themes.filter((entry) => entry.projectId === project.id);
+			const epics = snapshot.epics.filter((entry) => entry.projectId === project.id);
+			const maps = snapshot.storyMaps.filter((entry) => entry.projectId === project.id);
+			const planning = project.planning ?? {};
+			const boards = snapshot.boards.filter((entry) => entry.projectId === project.id);
+			const storyOf = (ref) => snapshotStoryLookup(snapshot, ref);
+			const reviewAction = (kind, entity) => h('div', { className: 'sb-review-actions' },
+				reviewStatusOf(entity) === 'approved'
+					? h(Button, { size: 'sm', variant: 'ghost', onClick: () => onReview(kind, entity, 'reset') }, t('common.reset'))
+					: h(React.Fragment, null,
+						h(Button, { size: 'sm', icon: Icon.check(11), onClick: () => onReview(kind, entity, 'approve') }, t('common.approve')),
+						h(Button, { size: 'sm', variant: 'ghost', onClick: () => onReview(kind, entity, 'request_changes') }, t('common.requestChanges'))));
+
+			return h('div', { className: 'sb-scroll' },
+				h('div', { className: 'sb-toolbar' },
+					h('span', { className: 'sb-toolbar-title' }, `${project.name} · ${t('plan.title')}`),
+					planning.mode === '' ? undefined : h('span', { className: 'sb-badge' }, planning.mode),
+					h('div', { className: 'sb-spacer' }),
+					h(Button, { variant: 'primary', size: 'sm', icon: Icon.plus(11), onClick: onImport }, t('research.import'))),
+				h(Section, { title: t('plan.background') },
+					h(KV, { label: t('plan.objective') }, planning.objective),
+					h(KV, { label: t('plan.scope') }, planning.scope),
+					h(KV, { label: t('plan.assumptions') }, h(Bullets, { items: planning.assumptions })),
+					h(KV, { label: t('plan.exclusions') }, h(Bullets, { items: planning.exclusions }))),
+				h(Section, { title: t('plan.impact') }, h(ImpactMap, { snapshot, project, onOpenStory, t })),
+				h(Section, { title: t('plan.journeys') },
+					journeys.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('plan.noJourneys'))
+						: journeys.map((journey) => h('div', { key: journey.id, className: 'sb-journey' },
+							h('div', { className: 'sb-feature-head' },
+								h('span', { className: 'sb-key-chip' }, journey.ref),
+								h('span', { className: 'sb-feature-name' }, journey.scenario),
+								h('span', { className: 'sb-badge' }, journey.personaRef)),
+							h('p', { className: 'sb-feature-text' }, journey.jobStatement),
+							h('div', { className: 'sb-stage-row' }, journey.stages.map((stage) => h('div', { key: stage.ref, className: 'sb-stage' },
+								h('div', { className: 'sb-stage-name' }, `${stage.ref} · ${stage.name}`),
+								h('div', { className: 'sb-stage-goal' }, stage.userGoal),
+								h(Bullets, { items: [...stage.userActions, ...stage.painPoints.map((pain) => `⚠ ${pain}`), ...stage.opportunities.map((opportunity) => `→ ${opportunity}`)] })))) ))),
+				h(Section, { title: t('plan.themes') },
+					themes.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('plan.noThemes'))
+						: themes.map((theme) => h('div', { key: theme.id, className: 'sb-review-row' },
+							h('div', { className: 'sb-review-main' },
+								h('div', { className: 'sb-review-title' },
+									h('span', { className: 'sb-key-chip' }, theme.ref),
+									h('span', null, theme.name),
+									h(ReviewBadge, { status: reviewStatusOf(theme), t })),
+								h('div', { className: 'sb-review-sub' }, theme.rationale)),
+							reviewAction('theme', theme)))),
+				h(Section, { title: t('plan.epics') },
+					epics.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('plan.noEpics'))
+						: epics.map((epic) => {
+							const children = snapshot.stories.filter((story) => story.projectId === project.id && story.epicRef === epic.ref);
+							return h('div', { key: epic.id, className: 'sb-journey' },
+								h('div', { className: 'sb-feature-head' },
+									h('span', { className: 'sb-key-chip' }, epic.ref),
+									h('span', { className: 'sb-feature-name' }, epic.title),
+									epic.themeRef === '' ? undefined : h('span', { className: 'sb-badge' }, epic.themeRef),
+									h('span', { className: 'sb-badge' }, epic.decompositionStatus),
+									h(ReviewBadge, { status: reviewStatusOf(epic), t }),
+									h('div', { className: 'sb-spacer' }),
+									reviewAction('epic', epic)),
+								h(KV, { label: t('plan.desiredOutcome') }, epic.desiredOutcome),
+								h(KV, { label: t('plan.children') },
+									children.length === 0
+										? h('span', { className: 'sb-field-hint' }, t('common.noneYet'))
+										: h('div', { className: 'sb-chip-row' }, children.map((story) => h(StoryChip, { key: story.id, story, onOpen: onOpenStory })))));
+						})),
+				h(Section, { title: t('plan.releases') },
+					maps.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('plan.noReleases'))
+						: maps.flatMap((map) => map.releaseSlices).map((slice) => {
+							const board = boards.find((entry) => entry.releaseRef === slice.ref);
+							const included = (slice.includedStoryRefs ?? []).map(storyOf).filter((story) => story !== undefined);
+							return h('div', { key: slice.ref, className: 'sb-journey' },
+								h('div', { className: 'sb-feature-head' },
+									h('span', { className: 'sb-key-chip' }, slice.ref),
+									h('span', { className: 'sb-feature-name' }, slice.name),
+									h('span', { className: 'sb-badge' }, t('map.sequence', { n: slice.sequence })),
+									h('div', { className: 'sb-spacer' }),
+									board === undefined ? undefined : h(Button, { size: 'sm', variant: 'ghost', onClick: () => onOpenBoard(board) }, t('plan.openBoard'))),
+								h(KV, { label: 'Intent' }, slice.intent),
+								h(KV, { label: 'Outcome' }, slice.userOutcome),
+								h(KV, { label: t('plan.excludedScope') }, h(Bullets, { items: slice.excludedScope })),
+								h(KV, { label: t('common.stories') },
+									h('div', { className: 'sb-chip-row' }, included.map((story) => h(StoryChip, { key: story.id, story, onOpen: onOpenStory })))));
+						})),
+				maps.some((map) => map.walkingSkeleton !== null)
+					? h(Section, { title: t('plan.walkingSkeleton') },
+						maps.filter((map) => map.walkingSkeleton !== null).map((map) => h('div', { key: map.ref, className: 'sb-journey' },
+							h(KV, { label: map.walkingSkeleton.releaseSliceRef }, map.walkingSkeleton.userOutcome),
+							h(KV, { label: t('plan.validationGoal') }, map.walkingSkeleton.validationGoal),
+							h('ol', { className: 'sb-bullets' }, map.walkingSkeleton.steps.map((step) => h('li', { key: step.order },
+								h('span', null, `${step.userVisibleStep} `),
+								storyOf(step.storyRef) === undefined ? undefined : h(StoryChip, { story: storyOf(step.storyRef), onOpen: onOpenStory })))),
+							h(KV, { label: t('plan.excludedScope') }, h(Bullets, { items: map.walkingSkeleton.excludedScope })))))
+					: undefined);
+		}
+
+		/* --------------------------------------------------------- story map */
+
+		function StoryMapView({ snapshot, project, onOpenStory, onOpenBoard, t }) {
+			const maps = project === undefined ? [] : snapshot.storyMaps.filter((entry) => entry.projectId === project.id);
+			const [mapRef, setMapRef] = useState('');
+			const map = maps.find((entry) => entry.ref === mapRef) ?? maps[0];
+			if (project === undefined || maps.length === 0 || map === undefined) {
+				return h(Empty, { title: t('map.empty'), hint: t('map.emptyHint') });
+			}
+			const stories = snapshot.stories.filter((story) => story.projectId === project.id && story.stage !== 'discovery');
+			const byRef = (ref) => snapshotStoryLookup(snapshot, ref);
+			const tasks = map.backbone.flatMap((activity) => activity.tasks.map((task, index) => ({ ...task, activityRef: activity.ref, activityName: activity.name, first: index === 0 })));
+			const boards = snapshot.boards.filter((board) => board.projectId === project.id);
+			const placed = new Set();
+			for (const slice of map.releaseSlices) for (const ref of slice.includedStoryRefs) placed.add(ref);
+			const unmapped = stories.filter((story) => (story.ref === '' || placed.has(story.ref) === false) || story.taskRef === '');
+			const activityStarts = new Set();
+			let previous = '';
+			for (const task of tasks) {
+				if (task.activityRef !== previous) activityStarts.add(task.ref);
+				previous = task.activityRef;
+			}
+
+			const header = [
+				h('div', { key: 'corner', className: 'sb-map-corner' }, t('map.release')),
+				...tasks.map((task) => h('div', { key: task.ref, className: 'sb-map-head' },
+					activityStarts.has(task.ref) ? h('div', { className: 'sb-map-col' }, `${task.activityRef} · ${task.activityName}`) : h('div', { className: 'sb-map-col' }, ' '),
+					h('div', { className: 'sb-map-task' }, task.name)))
+			];
+			const rows = map.releaseSlices.flatMap((slice) => {
+				const board = boards.find((entry) => entry.releaseRef === slice.ref);
+				return [
+					h('div', { key: `${slice.ref}-head`, className: 'sb-map-rowhead' },
+						h('div', { className: 'sb-map-rowname' }, `${slice.ref} · ${slice.name}`),
+						h('div', { className: 'sb-map-rowmeta' }, t('map.sequence', { n: slice.sequence })),
+						board === undefined ? undefined : h('button', {
+							type: 'button',
+							className: 'sb-chip',
+							style: { marginTop: 5 },
+							onClick: () => onOpenBoard(board)
+						}, t('plan.openBoard'))),
+					...tasks.map((task) => {
+						const cellStories = slice.includedStoryRefs
+							.map(byRef)
+							.filter((story) => story !== undefined && story.taskRef === task.ref);
+						return h('div', { key: `${slice.ref}-${task.ref}`, className: 'sb-map-cell' },
+							cellStories.length === 0
+								? h('span', { className: 'sb-field-hint' }, '·')
+								: cellStories.map((story) => h(StoryChip, { key: story.id, story, onOpen: onOpenStory })));
+					})
+				];
+			});
+
+			return h('div', { className: 'sb-scroll' },
+				h('div', { className: 'sb-toolbar' },
+					h('span', { className: 'sb-toolbar-title' }, `${project.name} · ${t('map.title')}`),
+					maps.length > 1
+						? h(Select, {
+							value: map.ref,
+							onChange: setMapRef,
+							ariaLabel: t('map.title'),
+							options: maps.map((entry) => ({ value: entry.ref, label: `${entry.ref}${entry.journeyRef === '' ? '' : ` · ${entry.journeyRef}`}` }))
+						})
+						: h('span', { className: 'sb-badge' }, map.ref),
+					map.journeyRef === '' ? undefined : h('span', { className: 'sb-badge' }, map.journeyRef),
+					h('div', { className: 'sb-spacer' }),
+					h('span', { className: 'sb-field-hint' }, String(tasks.length))),
+				h('div', { className: 'sb-map-wrap' },
+					h('div', { className: 'sb-map-grid', style: { gridTemplateColumns: `180px repeat(${String(tasks.length)}, minmax(150px, 1fr))` } },
+						header, rows)),
+				map.walkingSkeleton === null
+					? h('div', { className: 'sb-field-hint', style: { marginTop: 10 } }, t('map.noSkeleton'))
+					: h(Section, { title: t('map.skeleton') },
+						h(KV, { label: t('plan.validationGoal') }, map.walkingSkeleton.validationGoal),
+						h('ol', { className: 'sb-bullets' }, map.walkingSkeleton.steps.map((step) => h('li', { key: step.order },
+							`${step.userVisibleStep} `,
+							byRef(step.storyRef) === undefined ? undefined : h(StoryChip, { story: byRef(step.storyRef), onOpen: onOpenStory }))),
+						h(KV, { label: t('plan.excludedScope') }, h(Bullets, { items: map.walkingSkeleton.excludedScope })))),
+				h(Section, { title: t('map.unmapped'), hint: t('map.unmappedHint') },
+					unmapped.length === 0
+						? h('div', { className: 'sb-inline-empty' }, t('common.noneYet'))
+						: h('div', { className: 'sb-chip-row' }, unmapped.map((story) => h(StoryChip, { key: story.id, story, onOpen: onOpenStory })))));
+		}
+
+		/* ------------------------------------------------------------ review */
+
+		function ReviewView({ snapshot, project, onReview, onOpenStory, t }) {
+			const [kind, setKind] = useState('');
+			const [status, setStatus] = useState('pending');
+			const items = useMemo(() => {
+				const list = [];
+				const inProject = (entry) => project === undefined || entry.projectId === project.id;
+				const wanted = (value) => status === '' ? true : status === 'pending' ? value !== 'approved' : value === status;
+				if (kind === '' || kind === 'story') {
+					for (const story of snapshot.stories) {
+						if (story.stage === 'discovery' || inProject(story) !== true) continue;
+						const value = reviewStatusOf(story);
+						if (wanted(value) !== true) continue;
+						list.push({ kind: 'story', id: story.id, key: story.key, title: story.title, status: value, review: story.review, readiness: story.readiness, acCount: story.acceptanceCriteria.length, invest: story.invest?.overall, story });
+					}
+				}
+				if (kind === '' || kind === 'epic') {
+					for (const epic of snapshot.epics) {
+						if (inProject(epic) !== true) continue;
+						const value = reviewStatusOf(epic);
+						if (wanted(value) !== true) continue;
+						list.push({ kind: 'epic', id: epic.id, key: epic.ref, title: epic.title, status: value, review: epic.review, decompositionStatus: epic.decompositionStatus, entity: epic });
+					}
+				}
+				if (kind === '' || kind === 'theme') {
+					for (const theme of snapshot.themes) {
+						if (inProject(theme) !== true) continue;
+						const value = reviewStatusOf(theme);
+						if (wanted(value) !== true) continue;
+						list.push({ kind: 'theme', id: theme.id, key: theme.ref, title: theme.name, status: value, review: theme.review, entity: theme });
+					}
+				}
+				return list;
+			}, [snapshot, project, kind, status]);
+
+			const kindOptions = [
+				{ value: '', label: t('review.kind.all') },
+				{ value: 'story', label: t('review.kind.story') },
+				{ value: 'epic', label: t('review.kind.epic') },
+				{ value: 'theme', label: t('review.kind.theme') }
+			];
+			const statusOptions = [
+				{ value: 'pending', label: t('review.pending') },
+				{ value: '', label: t('review.status.all') },
+				{ value: 'needs_review', label: t('review.needs_review') },
+				{ value: 'changes_requested', label: t('review.changes_requested') },
+				{ value: 'approved', label: t('review.approved') }
+			];
+			const counts = {
+				stories: items.filter((item) => item.kind === 'story').length,
+				epics: items.filter((item) => item.kind === 'epic').length,
+				themes: items.filter((item) => item.kind === 'theme').length
+			};
+
+			return h('div', { className: 'sb-scroll' },
+				h('p', { className: 'sb-section-hint' }, t('review.hint')),
+				h('div', { className: 'sb-review-toolbar' },
+					h(Select, { value: kind, onChange: setKind, options: kindOptions, ariaLabel: t('review.title') }),
+					h(Select, { value: status, onChange: setStatus, options: statusOptions, ariaLabel: t('review.status.all') }),
+					h('span', { className: 'sb-field-hint' }, t('review.counts', counts)),
+					h('div', { className: 'sb-spacer' })),
+				items.length === 0
+					? h(Empty, { title: t('review.empty'), hint: t('review.emptyHint') })
+					: items.map((item) => h('div', { key: `${item.kind}-${item.id}`, className: 'sb-review-row' },
+						h('div', { className: 'sb-review-main' },
+							h('div', { className: 'sb-review-title' },
+								h('span', { className: 'sb-badge' }, t(`review.kind.${item.kind}`)),
+								h('span', { className: 'sb-key-chip' }, item.key),
+								item.kind === 'story'
+									? h('button', {
+										type: 'button',
+										className: 'sb-linklike',
+										onClick: () => onOpenStory(item.story)
+									}, item.title)
+									: h('span', null, item.title),
+								h(ReviewBadge, { status: item.status, t })),
+							h('div', { className: 'sb-review-sub' },
+								item.kind === 'story' ? h('span', null, t('review.ac', { n: item.acCount })) : undefined,
+								item.kind === 'story' ? h('span', null, `${t('review.readiness')}: ${item.readiness}`) : undefined,
+								item.kind === 'story' && item.invest !== null && item.invest !== undefined ? h('span', null, `${t('review.invest')}: ${item.invest.status}`) : undefined,
+								item.kind === 'epic' ? h('span', null, `${t('plan.decomposition')}: ${item.decompositionStatus}`) : undefined,
+								item.review?.reviewer === undefined || item.review.reviewer === '' ? undefined : h('span', null, t('review.approvedBy', { who: item.review.reviewer, at: formatDate(item.review.reviewedAt) })))),
+						h('div', { className: 'sb-review-actions' },
+							item.status === 'approved'
+								? h(Button, { size: 'sm', variant: 'ghost', onClick: () => onReview(item.kind, item.entity ?? item.story, 'reset') }, t('common.reset'))
+								: h(React.Fragment, null,
+									h(Button, { size: 'sm', icon: Icon.check(11), onClick: () => onReview(item.kind, item.entity ?? item.story, 'approve') }, t('common.approve')),
+									h(Button, { size: 'sm', variant: 'ghost', onClick: () => onReview(item.kind, item.entity ?? item.story, 'request_changes') }, t('common.requestChanges')))))));
+		}
+
+		/* ------------------------------------------------ artifact import dialog */
+
+		function ArtifactDialog({ onClose, onDone, notify, t }) {
+			const [mode, setMode] = useState('json');
+			const [path, setPath] = useState('');
+			const [productName, setProductName] = useState('');
+			const [projectName, setProjectName] = useState('');
+			const [createBoards, setCreateBoards] = useState(true);
+			const [result, setResult] = useState(null);
+			const [error, setError] = useState('');
+			const [busy, setBusy] = useState(false);
+			const [product, setProduct] = useState('');
+			const [url, setUrl] = useState('');
+			const [focus, setFocus] = useState('');
+			const [language, setLanguage] = useState('zh');
+			const [prompt, setPrompt] = useState('');
+			const [composing, setComposing] = useState(false);
+			const [running, setRunning] = useState(false);
+
+			const runImport = async () => {
+				if (path.trim() === '') {
+					setError(t('import.needPath'));
+					return;
+				}
+				setBusy(true);
+				setError('');
+				try {
+					const response = await api.importArtifact({
+						path: path.trim(),
+						productName: productName.trim(),
+						projectName: projectName.trim(),
+						createBoards
+					});
+					setResult(response.value);
+					notify(t('toast.imported'));
+					onDone?.();
+				} catch (cause) {
+					setError(String(cause?.message ?? cause));
+				} finally {
+					setBusy(false);
+				}
+			};
+
+			const compose = async () => {
+				if (product.trim() === '') {
+					setError(t('import.discoveryNeedProduct'));
+					return;
+				}
+				setComposing(true);
+				setError('');
+				try {
+					const value = await api.composeDiscovery({ product: product.trim(), url: url.trim(), focus: focus.trim(), language });
+					setPrompt(value.prompt);
+				} catch (cause) {
+					setError(String(cause?.message ?? cause));
+				} finally {
+					setComposing(false);
+				}
+			};
+
+			const run = async () => {
+				if (prompt.trim() === '' || running === true) return;
+				setRunning(true);
+				setError('');
+				try {
+					if (dsh === null) throw new Error('uiWorkspace_unavailable');
+					const opened = await dsh.fillConversation(prompt);
+					if (opened !== true) throw new Error('uiWorkspace_unavailable');
+					notify(t('import.discoveryRun'));
+					// The prompt now lives in a new conversation; keeping the dialog
+					// open would leave the user staring at a stale panel.
+					onClose();
+				} catch {
+					let copied = false;
+					try {
+						await navigator.clipboard.writeText(prompt);
+						copied = true;
+					} catch { /* clipboard blocked */ }
+					if (dsh !== null) await dsh.openBlankConversation();
+					notify(copied === true ? t('import.runFallback') : t('common.copy'), 'warn');
+					onClose();
+				} finally {
+					setRunning(false);
+				}
+			};
+
+			const summary = result === null
+				? undefined
+				: (() => {
+					const created = result.created ?? {};
+					return t('import.result', {
+						stories: created.stories ?? 0,
+						epics: created.epics ?? 0,
+						themes: created.themes ?? 0,
+						boards: created.boards ?? 0,
+						pending: result.pendingReview ?? 0
+					});
+				})();
+
+			return h(Modal, {
+				title: t('import.artifactTitle'),
+				subtitle: t('import.artifactDesc'),
+				onClose,
+				wide: true,
+				footer: mode === 'json'
+					? h(React.Fragment, null,
+						h(Button, { onClick: onClose }, t('common.cancel')),
+						h(Button, { variant: 'primary', onClick: () => { void runImport(); }, disabled: busy === true || path.trim() === '' }, busy === true ? t('common.loading') : t('import.artifactRun')))
+					: h(React.Fragment, null,
+						h(Button, { onClick: onClose }, t('common.cancel')),
+						h(Button, { onClick: () => { void compose(); }, disabled: composing === true || product.trim() === '' }, composing === true ? t('common.loading') : t('import.discoveryCompose')),
+						h(Button, { variant: 'primary', icon: Icon.right(12), onClick: () => { void run(); }, disabled: prompt.trim() === '' || running === true }, running === true ? t('common.run') : t('import.discoveryRun')))
+			},
+				h('div', { className: 'sb-form' },
+					h('div', { className: 'sb-tabs-sub' },
+						h(Button, { size: 'sm', variant: mode === 'json' ? 'primary' : undefined, onClick: () => setMode('json') }, t('import.modeJson')),
+						h(Button, { size: 'sm', variant: mode === 'discovery' ? 'primary' : undefined, onClick: () => setMode('discovery') }, t('import.modeDiscovery'))),
+					mode === 'json'
+						? h(React.Fragment, null,
+							h(Field, { label: t('import.artifactPath'), hint: t('import.artifactPathHint') },
+								h('input', { className: 'sb-input', value: path, placeholder: '/Users/you/discovery/product-research.json', onChange: (event) => setPath(event.target.value) })),
+							h('div', { className: 'sb-grid-2' },
+								h(Field, { label: t('import.artifactProduct') },
+									h('input', { className: 'sb-input', value: productName, placeholder: 'OpenCode', onChange: (event) => setProductName(event.target.value) })),
+								h(Field, { label: t('import.artifactProject') },
+									h('input', { className: 'sb-input', value: projectName, placeholder: 'OpenCode 产品规划', onChange: (event) => setProjectName(event.target.value) }))),
+							h('label', { className: 'sb-check' },
+								h('input', { type: 'checkbox', checked: createBoards, onChange: (event) => setCreateBoards(event.target.checked) }),
+								t('import.artifactBoards')),
+							summary === undefined ? undefined : h('div', { className: 'sb-panel' }, summary))
+						: h(React.Fragment, null,
+							h('div', { className: 'sb-grid-2' },
+								h(Field, { label: t('import.discoveryProduct'), required: true },
+									h('input', { className: 'sb-input', value: product, autoFocus: true, placeholder: 'OpenCode', onChange: (event) => setProduct(event.target.value) })),
+								h(Field, { label: t('import.discoveryUrl') },
+									h('input', { className: 'sb-input', value: url, placeholder: 'https://example.com', onChange: (event) => setUrl(event.target.value) }))),
+							h('div', { className: 'sb-grid-2' },
+								h(Field, { label: t('import.discoveryFocus') },
+									h('input', { className: 'sb-input', value: focus, placeholder: t('import.focusPlaceholder'), onChange: (event) => setFocus(event.target.value) })),
+								h(Field, { label: t('import.language') },
+									h('select', { className: 'sb-input', value: language, onChange: (event) => setLanguage(event.target.value) },
+										h('option', { value: 'zh' }, t('import.language.zh')),
+										h('option', { value: 'en' }, t('import.language.en'))))),
+							h('p', { className: 'sb-field-hint' }, t('import.discoveryPromptHint')),
+							h(Field, { label: t('import.promptLabel') },
+								h('textarea', {
+									className: 'sb-textarea sb-import-prompt',
+									value: prompt,
+									rows: 12,
+									placeholder: t('import.discoveryCompose'),
+									onChange: (event) => setPrompt(event.target.value)
+								}))),
+					error === '' ? undefined : h('div', { className: 'sb-field-error' }, error)));
 		}
 
 		/* ------------------------------------------------------------------ */
@@ -2443,11 +3678,15 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 					await reload(true);
 					if (Array.isArray(result.warnings) && result.warnings.length > 0) {
 						const warning = result.warnings[0];
-						notify(t('toast.wip', {
-							status: statusLabel(t, warning.status),
-							count: warning.count,
-							limit: warning.limit
-						}), 'warn');
+						if (warning.code === 'wip_exceeded') {
+							notify(t('toast.wip', {
+								status: statusLabel(t, warning.status),
+								count: warning.count,
+								limit: warning.limit
+							}), 'warn');
+						} else {
+							notify(String(warning.message ?? warning.code ?? ''), 'warn');
+						}
 					}
 					return result.value;
 				} catch (cause) {
@@ -2464,7 +3703,18 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 				const boards = snapshot?.boards ?? [];
 				const product = products.find((entry) => entry.id === selection.productId) ?? products[0] ?? undefined;
 				const productProjects = projects.filter((entry) => entry.productId === product?.id);
-				const project = productProjects.find((entry) => entry.id === selection.projectId) ?? productProjects[0] ?? undefined;
+				// With no explicit selection, prefer a project that actually carries a
+				// plan: an artifact import creates a research project and a planning
+				// project, and landing the plan/map/review tabs on the empty research
+				// project would look like the import produced nothing.
+				const carriesPlan = (entry) => (entry?.planning?.objective ?? '') !== ''
+					|| entry?.impactMap !== null
+					|| (snapshot?.epics ?? []).some((epic) => epic.projectId === entry?.id)
+					|| (snapshot?.storyMaps ?? []).some((map) => map.projectId === entry?.id)
+					|| (snapshot?.boards ?? []).some((board) => board.projectId === entry?.id);
+				const project = productProjects.find((entry) => entry.id === selection.projectId)
+					?? productProjects.find((entry) => selection.projectId === '' && carriesPlan(entry) === true)
+					?? productProjects[0] ?? undefined;
 				const projectBoards = boards.filter((entry) => entry.projectId === project?.id);
 				const board = projectBoards.find((entry) => entry.id === selection.boardId) ?? projectBoards[0] ?? undefined;
 				return { product, project, board, productProjects, projectBoards };
@@ -2583,6 +3833,23 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 				}
 			}, [command]);
 
+			/** One review decision for a story, epic or theme. */
+			const reviewEntity = useCallback(async (kind, entity, decision) => {
+				if (entity === undefined || entity === null) return;
+				const action = kind === 'epic' ? 'review_epic' : kind === 'theme' ? 'review_theme' : 'review_story';
+				try {
+					const value = await command(action, { id: entity.id, decision });
+					notify(decision === 'approve' ? t('toast.reviewed') : decision === 'request_changes' ? t('toast.returned') : t('toast.saved'));
+					if (action === 'review_story' && value?.story !== undefined) {
+						setEditor((current) => current !== null && current.mode === 'edit' && current.story?.id === value.story.id
+							? { ...current, story: value.story }
+							: current);
+					}
+				} catch {
+					// command already surfaced the error
+				}
+			}, [command, notify, t]);
+
 			const deleteStory = useCallback(async () => {
 				if (editor?.mode !== 'edit') return;
 				try {
@@ -2689,7 +3956,14 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 			const products = snapshot.products;
 			const stories = snapshot.stories;
 			const boards = snapshot.boards;
-			const contextBar = (tab === 'board' || tab === 'stories') && products.length > 0
+			const scopeStories = stories.filter((story) => story.stage !== 'discovery'
+				&& (context.project === undefined || story.projectId === context.project.id));
+			const scopeEpics = (snapshot.epics ?? []).filter((epic) => context.project === undefined || epic.projectId === context.project.id);
+			const scopeThemes = (snapshot.themes ?? []).filter((theme) => context.project === undefined || theme.projectId === context.project.id);
+			const reviewPending = scopeStories.filter((story) => reviewStatusOf(story) !== 'approved').length
+				+ scopeEpics.filter((epic) => reviewStatusOf(epic) !== 'approved').length
+				+ scopeThemes.filter((theme) => reviewStatusOf(theme) !== 'approved').length;
+			const contextBar = ['board', 'stories', 'research', 'plan', 'map', 'review'].includes(tab) && products.length > 0
 				? h('div', { className: 'sb-context' },
 					h('div', { className: 'sb-ctx-group' },
 						h('span', { className: 'sb-ctx-label' }, t('context.product')),
@@ -2747,7 +4021,11 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 						{ id: 'products', label: t('tabs.products'), count: products.length },
 						{ id: 'projects', label: t('tabs.projects'), count: (snapshot.projects ?? []).length },
 						{ id: 'board', label: t('tabs.board'), count: boards.length },
-						{ id: 'stories', label: t('tabs.stories'), count: stories.length }
+						{ id: 'stories', label: t('tabs.stories'), count: stories.length },
+						{ id: 'research', label: t('tabs.research'), count: (snapshot.features ?? []).filter((feature) => feature.productId === context.product?.id).length },
+						{ id: 'plan', label: t('tabs.plan'), count: scopeEpics.length },
+						{ id: 'map', label: t('tabs.map'), count: (snapshot.storyMaps ?? []).filter((map) => context.project === undefined || map.projectId === context.project.id).length },
+						{ id: 'review', label: t('tabs.review'), count: reviewPending }
 					].map((entry) => h('button', {
 						key: entry.id,
 						type: 'button',
@@ -2773,6 +4051,7 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 							snapshot,
 							onNew: () => setDialog({ type: 'product' }),
 							onImport: () => setDialog({ type: 'import' }),
+							onImportArtifact: () => setDialog({ type: 'artifact' }),
 							onEdit: (product) => setDialog({ type: 'product', product }),
 							onDelete: (product) => { void deleteProduct(product); },
 							onManage: (product) => {
@@ -2817,6 +4096,38 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 						onMove: moveStory,
 						busy,
 						t
+					}) : undefined,
+					tab === 'research' ? h(ResearchView, {
+						snapshot,
+						product: context.product,
+						onImport: () => setDialog({ type: 'artifact' }),
+						onOpenStory: openStory,
+						onCreateProduct: () => setDialog({ type: 'product' }),
+						t
+					}) : undefined,
+					tab === 'plan' ? h(PlanView, {
+						snapshot,
+						project: context.project,
+						onOpenStory: openStory,
+						onReview: reviewEntity,
+						onOpenBoard: (board) => gotoBoard(board.id),
+						onImport: () => setDialog({ type: 'artifact' }),
+						onCreateProject: openNewProject,
+						t
+					}) : undefined,
+					tab === 'map' ? h(StoryMapView, {
+						snapshot,
+						project: context.project,
+						onOpenStory: openStory,
+						onOpenBoard: (board) => gotoBoard(board.id),
+						t
+					}) : undefined,
+					tab === 'review' ? h(ReviewView, {
+						snapshot,
+						project: context.project,
+						onReview: reviewEntity,
+						onOpenStory: openStory,
+						t
 					}) : undefined),
 				dialog?.type === 'product' ? h(ProductDialog, {
 					product: dialog.product,
@@ -2828,6 +4139,12 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 				dialog?.type === 'import' ? h(ImportProductDialog, {
 					onClose: () => setDialog(null),
 					onDone: () => setDialog(null),
+					notify,
+					t
+				}) : undefined,
+				dialog?.type === 'artifact' ? h(ArtifactDialog, {
+					onClose: () => setDialog(null),
+					onDone: () => { void reload(true); },
 					notify,
 					t
 				}) : undefined,
@@ -2863,6 +4180,7 @@ a.sb-code-row:hover{color:var(--dsw-alias-brand-primary)}
 					onClose: () => setEditor(null),
 					onSave: saveStory,
 					onDelete: deleteStory,
+					onReview: (kind, entity, decision) => { void reviewEntity(kind, entity, decision); },
 					busy,
 					t
 				}),

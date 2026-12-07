@@ -1,211 +1,212 @@
 ---
 name: user-story-board
 description: >
-  创建、查看和推进用户故事看板：产品（Product）→ 项目（Project）→ 看板（Board）→
-  用户故事（User Story）四层结构，五列状态泳道、WIP 提醒、卡片拖拽与故事详情。
-  当用户提到"看板 / 故事看板 / story board / kanban / 敏捷看板"、"把用户故事放上看板"、
-  "导入用户故事 / 落板"、"新建项目 / 新建迭代 / 建一块板"、"现在看板上有什么 /
-  谁在做什么 / 哪些卡住了 / 阻塞"、"把某条故事拖到开发中 / 待验收 / 完成"、
-  "调整优先级 / 负责人 / 故事点"、"WIP 超了"、"站会看板"，或者要把
-  user-story-crafter 产出的故事文档变成可追踪的卡片时，都使用本 skill。
-  即使用户没说出"看板"两个字，只要是在管理"故事的状态与流动"，也适用。
+  操作「用户故事看板」：从竞品剖析产物（product-research.json / agile-planning.json）导入，
+  到产品研究、Impact Map、用户旅程、故事地图、发布切片、主题/史诗、用户故事的查看、
+  评审（通过/退回/重置）、推进与统计。当用户提到"看板 / 故事看板 / story board / kanban"、
+  "导入产物 / 导入 JSON / product-research / agile-planning / 竞品剖析结果落板"、
+  "研究 / 角色 / 能力组 / JTBD / 洞察 / 证据来源"、"Impact Map / 旅程 / 故事地图 / 发布切片 /
+  Walking Skeleton / 主题 / 史诗"、"评审 / 审核 / 通过 / 退回 / DoR / 待评审"、
+  "把某条故事拖到开发中 / 待验收 / 完成"、"哪些卡住了 / WIP 超了 / 站会看板"时，都使用本 skill。
+  即使用户没说"看板"，只要在管理故事的来路、状态与评审，也适用。
 ---
 
 # User Story Board
 
-这个 skill 操作一个真实存在的 DSH 插件：侧边栏里的「用户故事看板」。面板本身是给人看的；你的入口是三件工具 `story_board_query` / `story_board_apply` / `story_board_import`。**面板和工具写同一份数据**，所以你在对话里移动的卡片，用户刷新面板就能看到，反之亦然。
+这个 skill 操作一个真实存在的 DSH 插件：侧边栏「用户故事看板」。面板给人看，你的入口是三个工具：
 
-## 一、先分清四层容器（这是不混乱的前提）
+| 工具 | 用途 |
+|---|---|
+| `story_board_query` | 读（14 个视图） |
+| `story_board_apply` | 单步写（43 个 action） |
+| `story_board_import` | 整份文档落库（产物 / 数组 / Markdown） |
 
-| 层 | 回答什么问题 | 例子 | 规则 |
+**面板和工具写同一份数据**：你在对话里移动的卡片，用户刷新就能看到；用户拖的卡，你下次 query 也能读到。
+
+## 一、先理解两层模型（不混乱的前提）
+
+```
+研究层（产品级）                          规划层（项目级）
+Product ─ 产品级 JTBD                     Project ─ planning{objective,scope,assumptions}
+ ├ Persona P-xx  目标/痛点                 ├ ImpactMap  Goal→Impacts→Deliverables
+ ├ Source  SRC-xx 证据                     ├ Journey J-xx → Stage JS-xx
+ ├ Feature F-xx 能力组+能力级 JTBD          ├ StoryMap SM-xx → Activity→Task→Story
+ │   └ Insight I-xx 洞察                    │   ├ ReleaseSlice REL-xx → 发布看板
+ └ Story (discovery) US-xxx                │   └ WalkingSkeleton
+                                           ├ Theme TH-xx → Epic EP-xx
+                                           └ Story (delivery) AS-xxx ← 唯一上看板
+```
+
+关键规则：**`discovery` 故事永远留在产品待办池，不上看板；只有 `delivery` 故事进迭代。** 研究产物一次能带进十几条初始故事，这是刻意的——它们是原始素材，等人精化。
+
+| 层 | 回答什么问题 | 规则 |
+|---|---|---|
+| Product | 我们在做什么东西？ | 最高层，可按产品过滤视图 |
+| Project | 这段时间解决什么问题？ | **一个项目 = 一个隔离的看板空间** |
+| Board | 这次迭代/这个发布做什么？ | `kind` = `iteration` / `release` / `flow` |
+| Story | 这张卡到哪一步了？ | 卡的最小单元，不是 Task |
+
+## 二、五个状态、评审状态与 WIP
+
+| 状态 | 列名 | 含义 | 默认 WIP |
 |---|---|---|---|
-| 产品 Product | 我们在做什么东西？ | 滴滴出行 | 最高一层，用来分隔业务方向；可记录 `repoUrl` / `localPath` |
-| 项目 Project | 这一段时间集中解决什么问题？ | 郊区 → 火车站赶车场景 | **一个项目 = 一个隔离的看板空间**，不同项目的故事不混在一起 |
-| 看板 Board | 这次迭代具体做哪几件事？ | 迭代 1 · 叫车决策 | 一块板对应一次迭代或一条持续价值流 |
-| 故事 Story | 这张卡现在卡在哪？ | US-01 预估到达时间 | 卡的最小单元，不是 Task |
+| `backlog` | 待办 | 候选池，不承诺 | 不限 |
+| `todo` | 待开发 | 已排进本次迭代 | 不限 |
+| `in_progress` | 开发中 | coding / 联调 | 3 |
+| `verify` | 待验收 | 等 PO / 测试验收 | 5 |
+| `done` | 已完成 | 满足 DoD | 不限 |
 
-故事不进任何看板时属于**项目待办池**（`boardId = null`，状态 `backlog`）。项目总池放候选故事，看板只放当前迭代承诺的故事。
+评审状态：`draft` → `needs_review` → `approved`，可退回 `changes_requested` 或 `reset`。
 
-## 二、五个状态与 WIP
+**警告只是警告，但必须如实汇报：**
 
-| 状态 id | 列名 | 含义 | 默认 WIP |
-|---|---|---|---|
-| `backlog` | 待办 | 候选池，不承诺全部做 | 不限 |
-| `todo` | 待开发 | 已排进本次迭代、准备开做 | 不限 |
-| `in_progress` | 开发中 | coding / 联调中 | 3 |
-| `verify` | 待验收 | 开发自测完，等 PO/测试验收 | 5 |
-| `done` | 已完成 | 满足 DoD，不再随意改 | 不限 |
+- `wip_exceeded`：移动成功了，但这一列超限。**不要重试，不要偷偷塞进别的列。**
+- `not_approved`：未通过评审的故事被拉进「待开发」及以后（DoR 未满足）。
+- `missing_ac`：这条故事没有验收标准，无法验收。
 
-WIP 是**提醒而不是硬拦截**：移动一定成功，结果里返回 `warnings: [{code:"wip_exceeded", ...}]`。看到警告要如实告诉用户"这列已经 4 张，超过上限 3"，不要重试、不要把卡偷偷塞进别的列。
+看到警告就告诉用户"这列已经 4 张，超过上限 3"或"AS-003 还没评审就被拉进迭代了，要不要先审"，然后继续做用户要求的事。
 
-DoD 示例（回答用户时可以引用）：代码提交并 CR 通过、自测通过（含 AC 检查）、产品验收通过、无 P0/P1 遗留 Bug。只有满足 DoD 才移到 `done`。
+## 三、三个工具怎么用
 
-## 三、工具：先读后写
-
-### 1. `story_board_query` — 读
+### 1. `story_board_query` — 先读后写
 
 | view | 用途 |
 |---|---|
-| `overview` | 数量、状态分布、WIP 超限、阻塞、最近动态。开场先看这个 |
-| `products` | 产品列表（带项目/看板/故事数） |
-| `projects` | 项目列表，可按 `productId` 过滤 |
-| `boards` | 看板列表，可按 `projectId` 过滤，带每列 WIP |
-| `stories` | 故事列表，按 `projectId` / `boardId` / `status` / `priority` / `assignee` / `epic` / `query` 过滤 |
-| `story` | 单条故事，用 `id` 或 `key: "US-03"` |
-| `board` | 一块板 + 全部故事 + WIP，适合渲染看板摘要 |
+| `overview` | 计数（含 discovery/delivery、角色/能力/来源/史诗/主题）、状态与评审分布、WIP、阻塞、待评审、动态。**开场先看这个** |
+| `products` / `projects` / `boards` | 层级列表与计数 |
+| `stories` | 故事列表；默认只看 delivery，`stage:"all"` 含研究故事 |
+| `story` | 单条，用 `id` / `key:"US-03"` / `ref:"AS-003"` |
+| `board` | 一块板 + 全部故事 + WIP |
+| `research` | 产品研究包：产品事实、产品级 JTBD、角色、能力组（含所属初始故事）、洞察、来源 |
+| `planning` | 规划包：planning 背景、actors、Impact Map、旅程、故事地图、主题（带史诗）、史诗（带子故事）、看板 |
+| `storymap` | 二维故事地图：columns=骨架活动/任务，rows=发布切片（含 cells），`unmapped`=没上地图的故事 |
+| `review` | 评审队列：`kind` = story/epic/theme，`status` = pending/draft/needs_review/changes_requested/approved |
+| `epic` / `theme` / `journey` | 单个实体 + 其子项 |
 
-**任何需要 id 的写操作之前，先 query。** 永远不要猜 id、猜故事编号。
+常用过滤：`projectId` `boardId` `status` `priority` `assignee` `epicRef` `releaseRef` `review` `stage` `query` `includeDone`。
 
-### 2. `story_board_apply` — 写
+**任何需要 id 的写操作之前先 query。** 永远不要猜 id、猜故事编号。
 
-动作：`create_product` / `update_product` / `delete_product`；`create_project` / `update_project` / `delete_project`；`create_board` / `update_board` / `delete_board`；`create_story` / `update_story` / `move_story` / `delete_story` / `seed_demo` / `reset_store`。
+### 2. `story_board_apply` — 单步写
 
-常用参数（其余见工具 schema）：
+**产品/项目/看板**：`create_*` / `update_*` / `delete_*`（删产品会级联，先数清子实体再删）。
+
+**故事**：`create_story` `update_story` `move_story` `delete_story` `set_readiness`。
 
 ```json
-// 新建产品（repoUrl/localPath 把产品与代码 checkout 关联）
-{"action":"create_product","name":"dsh-story-board","key":"STORY",
- "repoUrl":"wyf0931/dsh-story-board","localPath":"/Users/you/code/dsh-story-board"}
-
-// 新建故事
-{"action":"create_story","projectId":"prj_…","boardId":"brd_…","title":"预估到达时间",
- "asA":"赶高铁的乘客","iWant":"在叫车前看到预估到达时间","soThat":"判断还来不来得及",
- "acceptanceCriteria":["Given … When … Then …"],"priority":"P1","estimate":3,
- "assignee":"张三","epic":"叫车决策","tags":["地图","赶车"],"status":"todo"}
-
-// 推进卡片（拖拽等价操作）
 {"action":"move_story","id":"us_…","status":"in_progress"}
-
-// 新建迭代板
-{"action":"create_board","projectId":"prj_…","name":"迭代 2","goal":"…",
- "startDate":"2026-11-25","endDate":"2026-12-08","wip":{"in_progress":4}}
+{"action":"set_readiness","key":"AS-003","readiness":"ready_for_development"}
 ```
 
-删除产品/项目会级联删除子实体；执行前先把影响数量告诉用户，得到明确同意再删。`reset_store` 是**清空全部数据**（可选 `seedDemo`），只在用户明确说要"重来/清空"时使用，不要把它当普通清理。
-
-### 3. `story_board_import` — 一份文档一次落板（首选）
-
-这是 `user-story-crafter` 的天然下游：文档写完后，一次调用把整组故事放到看板。支持三种输入：
-
-- `stories`: 结构化数组（**上下文里已有故事时首选**）
-- `markdown`: 文档全文
-- `markdownPath`: 文档路径（**刚写盘时首选**，工具会读文件）
-
-目标层级按名字自动创建：`productName` / `projectName` / `boardName`。**幂等**：同项目内 key 或标题相同的故事会被更新，不会重复创建，所以文档改完可以再导一次。**产品代码关联**：传 `repoUrl` / `localPath` / `description` / `color`（扁平参数）即可把产品与本地 checkout / 仓库挂钩；若产品已存在，只回填其中为空的字段，不会覆盖你手动改过的值。
+**评审**（产品经理的人工职责）：
 
 ```json
-{"markdownPath":"user-stories-郊区赶车.md",
- "productName":"滴滴出行","projectName":"郊区赶车场景",
- "boardName":"迭代 1 · 叫车决策"}
-
-// 反向导入一个已有项目（把产品与代码 checkout 关联；建一块板让故事直接落在看板待办列）
-{"productName":"dsh-story-board","productKey":"STORY",
- "repoUrl":"wyf0931/dsh-story-board","localPath":"/Users/you/code/dsh-story-board",
- "description":"…","projectName":"产品现状梳理","boardName":"产品现状梳理",
- "defaultStatus":"backlog","stories":[…]}
+{"action":"review_story","key":"AS-001","decision":"approve","reviewer":"张三","note":"AC 已确认"}
+{"action":"review_story","ref":"AS-002","decision":"request_changes","note":"缺异常场景的 AC"}
+{"action":"review_epic","id":"epc_…","decision":"approve"}
+{"action":"review_theme","ref":"TH-01","decision":"reset"}
 ```
+
+**研究层**：`create/update/delete_{persona,source,feature,insight}`，`ref` 省略时自动分配 `P-01` / `SRC-01` / `F-01` / `I-01`。
+
+**规划层**：`create/update/delete_{theme,epic,journey}` + `set_impact_map`。
+
+**批量/运维**：`import_stories` `import_artifact` `seed_demo` `reset_store`。
+
+`reset_store` 是**清空全部数据**，只在用户明确说"重来/清空"时用。
+
+### 3. `story_board_import` — 一次落一整份（首选）
+
+**模式 A：产物（最常用）**
+
+```json
+{"artifactPath":"discovery/opencode/product-research.json","productName":"OpenCode","projectName":"OpenCode 发现"}
+{"artifactPath":"discovery/opencode/agile-planning.json","projectName":"OpenCode 规划"}
+```
+
+- 类型按 `document_type` 自动识别，不需要你告诉它这是哪一份。
+- **幂等**：重复导入按 ref/key/title 更新，不重复创建。
+- **不覆盖团队进度**：重导不会重置状态、看板归属、评审决定、负责人、故事点。
+- `createBoards:false` 可让发布切片只留在待办池（不建发布看板）。
+
+**模式 B：结构化数组** —— 上下文里已有故事时用。
+
+**模式 C：Markdown / markdownPath** —— crafter 刚写盘时用 `markdownPath`。
+
+**目标层级按名字自动创建**：`productName` / `projectName` / `boardName`。产品代码关联用 `repoUrl` / `localPath`；产品已存在时**只回填空字段**，不覆盖手动改过的值。
 
 ## 四、标准流程
 
-### A. 把一份用户故事文档放上看板
+### A. 用户给两份产物 JSON，要落到看板
 
-1. `story_board_query {view:"projects"}`，确认是否已有对应项目和看板；有就复用，没有再用名字创建。
-2. `story_board_import`：优先 `markdownPath`（文档刚写盘时），或 `stories` 数组。
-3. 看返回的 `created` / `updated` / `warnings`，用 3 行以内汇报：建了什么产品/项目/看板、多少张卡、有没有 WIP 超限。
-4. 如果用户要"开始做"，按优先级挑 3–5 张 `move_story` 到 `todo`，再挑 1–3 张到 `in_progress`；不要一次把所有卡都拉进迭代。
-5. 告诉用户打开侧边栏「用户故事看板」查看；面板里可以拖拽。
+1. `query {view:"products"}` 看产品是否已存在，避免重复建产品。
+2. `import {artifactPath:"…/product-research.json", productName:"X", projectName:"X 发现"}`。
+3. `import {artifactPath:"…/agile-planning.json", projectName:"X 规划"}`（产品名会按产物里的 `product.name` 匹配；不一致时显式传 `productName`）。
+4. 看返回的 `created` 与 `pendingReview`，3–4 行汇报：建了什么产品/项目、多少研究故事与精化故事、多少主题/史诗/发布切片、多少条待评审。
+5. 提示用户打开侧边栏 →「评审」页签逐条审核。**不要替用户批量通过评审。**
 
-### B. 新建项目 / 迭代
-
-1. 先 `query products`；没有产品先 `create_product`（一个产品足够，不要为每个小需求建产品）。
-2. `create_project` 必须挂在一个产品下；写清 `objective`（一句话目标）。
-3. `create_board` 挂在项目下；第一块板通常叫「迭代 1 · <主题>」。
-4. 只建用户明确要求的层级；不要为了"完整"擅自造一堆空项目/空看板。
-
-### C. 站会 / 日常推进
+### B. 站会 / 日常推进
 
 1. `query {view:"board", boardId}` 拿当前板。
-2. 用一段话汇报：各列数量、WIP 是否超限、阻塞卡、昨天动了什么。
-3. 用户说"把 X 移到 Y"时，先 `query {view:"story", key:"US-xx"}` 拿 id，再 `move_story`；不要按标题猜 id。
-4. 发现卡在同一列超过一周（`updatedAt` 旧）时主动提示，但不要自动搬动。
-5. 阻塞要在故事上标 `blocked:true` + `blockedReason`，不要只在对话里说。
+2. 一段话汇报：各列数量、WIP 是否超限、阻塞卡、昨天动了什么。
+3. 用户说"把 X 移到 Y"：先 `query {view:"story", key:"US-xx"}` 拿 id，再 `move_story`。
+4. 卡在同一列超过一周（`updatedAt` 旧）要主动提示，但不要自动搬。
+5. 阻塞标 `blocked:true` + `blockedReason`，不要只在对话里说。
 
-### D. 单条故事的新建 / 修改
+### C. 评审一条故事
 
-新建用 `create_story`；修改用 `update_story`（只传要改的字段）。故事编号 `US-01` 在项目内稳定递增，**不要为了排序重排编号**；排序用 `priority` 和看板拖动。
+1. `query {view:"story", ref:"AS-003"}` 看清卡片、AC、3C、INVEST、追溯。
+2. 向用户复述要点（尤其 `conversation.openQuestions` 与 INVEST 里 `needs_discussion` 的维度）。
+3. 用户拍板后 `review_story`，`reviewer` 写用户的名字或"产品经理"，`note` 记下理由。
+4. 退回时 `note` 必须写清楚缺什么，否则下次还是要重来。
 
-### E. 从已有项目反向推导用户故事（导入产品）
+### D. 从竞品剖析开始（闭环）
 
-用户想把一个**已经存在的本地项目**纳入看板管理时：
+用户说"帮我剖析一下 XX / 研究一下竞品"时：
 
-1. 确认本地项目路径（面板「产品」Tab 右上角的**导入产品**按钮可以选目录、自动生成提示词，并把提示词预填进一个新 DSH 对话的输入框，按 Enter 发送；用户也可以直接把路径发给你）。
-2. **先实地探查代码，不要凭空编**：读 README、工程清单（package.json / pyproject.toml / go.mod…）、入口与路由、数据模型、前端页面；只读，不要改文件。
-3. 归纳产品定位（2-3 句）、**识别独立的「端 / 视角」**（不同人群使用的不同界面或入口，如 终端用户端 / 运营后台 / 开放平台 / 内部工具；小项目可能只有一个端，别硬拆）与每个端的主要角色，再从**用户价值**出发推导故事。每条故事：
-   - **`asA` / `iWant` / `soThat` 与 `acceptanceCriteria` 必填**——只给 `title` 会得到一张空白卡片（这是最常见的失败）；篇幅紧张时宁可少几条，也要每条写全；
-   - **`epic` 用「端 · 功能域」**（如「用户端 · 账号」「运营端 · 内容管理」），这样看板按 Epic 泳道分组时不同端天然分开，不会混成一列；
-   - **`tags` 带上端名**（如「用户端」「运营端」）再加功能标签；
-   - 遵循 INVEST，**不写纯技术故事**（把"接入 Redis""重构模块"转成用户可感知的价值或并入某条 AC）。
-4. 用 `story_board_import` 落板，并带上产品代码关联：`productName` / `productKey` / `repoUrl` / `localPath` / `description` + `projectName`（常用"产品现状梳理"）+ `stories` 数组。**插件现在保证导入一定有一块看板**：即使你不传 `boardName`，也会用项目名默认建一块板，故事直接落在看板（默认 `todo` 列），用户点项目就能看到看板。建议仍显式传 `boardName` + `defaultStatus:"backlog"`（让故事先落待办列）。**默认所有端放同一块板**，靠 epic 泳道区分；**仅当某个端是真正独立的产品面、且它的故事较多（≥ 6 条）时**，才再调一次 import 为它单开一块板（`boardName` 按该端命名，只把该端的故事放进这次调用），避免看板碎片化。
-5. 用 3 行以内汇报：建了哪个产品/项目、多少条故事、有没有 WIP 提示；提示用户打开「用户故事看板」查看。
-6. 若产品已存在但没关联代码，导入时会**只回填空字段**，不会覆盖用户改过的 `repoUrl` / `localPath`。
+1. 面板「导入产物 → 从竞品剖析开始」可以生成闭环提示词；也可以自己按下面的顺序做。
+2. 先按 `product-discovery-toolkit` skill 走 Discover → Map → Refine，产出两份 JSON（并跑它的校验脚本）。
+3. 按流程 A 导入。
+4. 汇报时说明"研究故事是 discovery，留在待办池；精化故事已进发布看板，等你评审"。
 
-## 五、导入格式（与 user-story-crafter 的模板对齐）
+**不要跳过产物直接手写故事**——用户要的是可追溯链路，不是一堆无源卡片。
 
-Markdown 解析器认识模板里的这种形状：
+### E. 从已有代码反向推导（导入产品）
 
-```markdown
-**US-01：预估到达时间，判断是否来得及**
+1. 确认本地项目路径（面板「产品 → 导入产品」可生成提示词）。
+2. **先实地探查代码**（README、工程清单、路由、数据模型、前端），只读不改。
+3. 归纳产品定位、识别独立的「端/视角」与角色。
+4. `story_board_import` 落板，带 `localPath` / `repoUrl`；`epic` 用「端 · 功能域」，`tags` 带端名。
+5. 每条故事 **`asA`/`iWant`/`soThat` 与 `acceptanceCriteria` 必填**——只给 title 会得到空白卡片。
 
-作为一个住在郊区的乘客，
-我想要输入目的地后看到「预计到达火车站的时间」，
-以便于判断是否能赶上高铁。
+## 五、质量规则（别把看板用坏）
 
-AC
-- Given 用户输入起点和终点
-- When 系统返回预估结果
-- Then 显示预计行程时长
-- And 若晚于发车时间则给出警示
-
-优先级：P1
-估算：3 Story Point
-负责人：@张三
-标签：地图, 路线
-```
-
-也接受 `### US-01 标题`、`#### US-01：标题` 等标题形式；英文 Connextra（As a…, I want…, so that…）同样识别。解析不确定时，改用 `stories` 数组显式传字段，别跟文档格式较劲。
-
-## 六、看板面板怎么用（回答用户时可以指路）
-
-- **五个 Tab**：概览 / 产品 / 项目 / 看板 / 故事。
-- **看板**：五列状态泳道；右上角可切换按 Epic / 优先级 / 负责人的泳道分组；卡片可拖动换列，拖到某张卡上可插到它前面。
-- **筛选**：搜索、负责人、优先级、Epic；筛选只影响显示，不改数据。
-- **卡片字段**：编号、标题、优先级、阻塞标记、负责人、故事点、AC 完成度、标签。
-- **故事详情**：点卡片打开右侧抽屉，编辑 Connextra、AC 清单、状态、优先级、估算、负责人、Epic、标签、阻塞原因。
-- **故事 Tab**：表格视图，可直接改状态，适合批量浏览。
-- **空状态**：提供「载入示例（滴滴赶车 · 9 个故事）」，想快速看效果就用它。
-
-## 七、质量规则（别把看板用坏）
-
-1. **一个项目一个看板空间**：不要把两个不相关的目标塞进同一块板。
-2. **故事不是 Task**：Task 写在 AC 或故事描述里，不要为"写接口""改样式"建故事卡。
-3. **看板只放当前迭代**：候选故事留在项目待办池（不设 `boardId`），不要全堆在 `todo`。
-4. **WIP 超限要暴露**：如实汇报警告，不要通过新建列/新建板绕过。
+1. **一个项目一个看板空间**：不相关目标不要塞同一块板。
+2. **故事不是 Task**：Task 写进 AC 或对话，不要为"写接口""改样式"建卡。
+3. **看板只放当前迭代**：候选留在待办池（不设 `boardId`）。
+4. **WIP 超限要暴露**：如实汇报，不要靠新建列/新建板绕过。
 5. **Done 要有 DoD**：AC 未验收不要移到 `done`。
-6. **阻塞可视化**：`blocked:true` + 原因，比在对话里说一句"卡住了"有用。
-7. **编号稳定**：US-07 永远是 US-07，讨论、拆 Task、写 PRD 都靠它对齐。
+6. **阻塞可视化**：`blocked:true` + 原因。
+7. **编号稳定**：`AS-007` 永远是 `AS-007`；重导幂等靠它对齐。
+8. **优先级诚实**：产物没给优先级就留 `null`（显示"未排优先级"），不要编 P0–P3，也不要编故事点。
+9. **评审留痕**：通过/退回都要写 `reviewer`；退回必须写 `note`。
 
-## 八、与 user-story-crafter 的衔接
+## 六、面板怎么用（回答用户时指路）
 
-- 用户给一个模糊场景 → 先用 `user-story-crafter` 走完"吃透输入 → 澄清 → 还原旅程 → 输出文档"。
-- 文档写盘后 → 回到本 skill，用 `story_board_import` 落板；不要把文档内容在对话里重复一遍再逐条 `create_story`。
-- 落板后 → 用 `story_board_query {view:"board"}` 做一次"当前迭代建议"：挑 3–5 张进 `todo`，1–3 张进 `in_progress`。
-- 用户要改故事 → 优先 `update_story`，不要删了重建（会丢编号和历史）。
+九个页签：**概览 / 产品 / 项目 / 看板 / 故事 / 研究 / 规划 / 故事地图 / 评审**。
 
-## 九、数据与边界
+- 看板：五列泳道，可按 Epic/优先级/负责人切泳道；卡片可拖拽换列、拖到卡片上插到它前面。
+- 研究：定位、JTBD、角色、能力组、洞察、来源。
+- 规划：Impact Map、旅程、主题、史诗、发布切片、Walking Skeleton。
+- 故事地图：列是骨架任务、行是发布切片、格子是故事，底部列出未上地图的故事。
+- 评审：按类型/状态筛选，逐条通过/退回/重置。
+- 故事抽屉：Connextra、AC 清单、状态/看板/优先级/故事点/负责人/Epic/标签、精化状态、发布切片、阻塞、**评审区**、**追溯区**、**3C 对话**、**INVEST**。
 
-- 数据文件：`$DSH_HOME/story-board/store.json`（默认 `~/.dsh/story-board/store.json`），由插件原子写入。**不要手改这个文件**，也不要让用户手改；需要改数据就调工具。
-- 工具在所有会话可用；面板在侧边栏。子会话/委派会话也能调用工具，写入的是同一份数据。
-- 删除是不可逆的；产品/项目会级联。删之前先 `query` 数清子实体，并把数量告诉用户。
-- `reset_store` 会清空产品/项目/看板/故事/动态；除非用户明确要求"从零开始"，否则用删除具体实体的方式。
+## 七、数据与边界
 
-更细的看板约定、卡片字段和 WIP/DoD 讨论见 [references/board-playbook.md](references/board-playbook.md)。
+- 数据文件：`$DSH_HOME/story-board/store.json`（默认 `~/.dsh/story-board/store.json`），插件原子写入。**不要手改这个文件**；要改就调工具。
+- schema v2：v1 文档加载时自动升级，故事数据不丢。
+- 删除不可逆；产品/项目会级联。删前先 `query` 数清子实体并告诉用户数量。
+- 工具在所有会话可用；子会话写入的是同一份数据。
+
+更细的看板约定与卡片字段讨论见 [references/board-playbook.md](references/board-playbook.md)。
