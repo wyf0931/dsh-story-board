@@ -96,7 +96,7 @@ Workflow: call story_board_query first, then one action. To import a whole docum
 Products / projects / boards:
 - create_product {name, key?, description?, color?, repoUrl?, localPath?} → product
 - update_product {id, name?, key?, description?, color?, repoUrl?, localPath?} — pass an empty string to clear a code link
-- delete_product {id, cascade?} — cascade:true also deletes projects/boards/stories/research (default true; set false to refuse when children exist)
+- delete_product {id, cascade?} — cascade:true also deletes its projects, boards, stories and research rows (personas/sources/features/insights), plus those projects' journeys/story maps/themes/epics (default true; set false to refuse when children exist)
 - create_project {productId, name, key?, description?, objective?, startDate?, endDate?}
 - update_project {id, ...same fields}
 - delete_project {id, cascade?} — same rule as above
@@ -135,6 +135,7 @@ Other:
 - import_stories {} — same engine as story_board_import, structured array or Markdown
 - import_artifact {document} — same engine as story_board_import with an already-parsed artifact object
 - seed_demo {} — creates the nine-story 滴滴赶车 demo product/project/board (no-op if it already exists)
+- purge_orphans {} — removes rows whose owning product/project no longer exists (left behind by an older build's incomplete cascade). Reports per-collection counts.
 - reset_store {seedDemo?} — DESTRUCTIVE: clears everything. Pass seedDemo:false to stay empty; defaults to reseeding the demo. Only when the user explicitly asks to start over.
 
 Story rules:
@@ -228,6 +229,7 @@ const APPLY_PARAMETERS = {
 				'create_journey', 'update_journey', 'delete_journey',
 				'set_impact_map',
 				'import_stories', 'import_artifact',
+				'purge_orphans',
 				'seed_demo', 'reset_store'
 			],
 			description: 'The single mutation to apply.'

@@ -887,6 +887,32 @@ function projectPlanningFields() {
 	};
 }
 
+/**
+ * Remove rows whose owning product or project no longer exists. Returns the
+ * per-collection counts so a caller can report what changed.
+ */
+export function purgeOrphans(state) {
+	const productIds = new Set(state.products.map((entry) => entry.id));
+	const projectIds = new Set(state.projects.map((entry) => entry.id));
+	const counts = { personas: 0, sources: 0, features: 0, insights: 0, journeys: 0, storyMaps: 0, themes: 0, epics: 0, stories: 0, boards: 0 };
+	const keep = (list, predicate, key) => list.filter((entry) => {
+		if (predicate(entry) === true) return true;
+		counts[key] += 1;
+		return false;
+	});
+	state.personas = keep(state.personas, (entry) => productIds.has(entry.productId), 'personas');
+	state.sources = keep(state.sources, (entry) => productIds.has(entry.productId), 'sources');
+	state.features = keep(state.features, (entry) => productIds.has(entry.productId), 'features');
+	state.insights = keep(state.insights, (entry) => productIds.has(entry.productId), 'insights');
+	state.journeys = keep(state.journeys, (entry) => projectIds.has(entry.projectId), 'journeys');
+	state.storyMaps = keep(state.storyMaps, (entry) => projectIds.has(entry.projectId), 'storyMaps');
+	state.themes = keep(state.themes, (entry) => projectIds.has(entry.projectId), 'themes');
+	state.epics = keep(state.epics, (entry) => projectIds.has(entry.projectId), 'epics');
+	state.stories = keep(state.stories, (entry) => projectIds.has(entry.projectId), 'stories');
+	state.boards = keep(state.boards, (entry) => projectIds.has(entry.projectId), 'boards');
+	return counts;
+}
+
 /** Append one activity row, trimming the oldest entries. */
 function recordActivity(state, kind, label, refs = {}, at) {
 	state.activity.push({ id: newId('ev'), at, kind, label: textOf(label, 200), refs });
@@ -1219,12 +1245,50 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 			if (body.cascade === false && (projects.length > 0 || stories.length > 0)) {
 				throw new BadInput('产品下仍有项目或故事；传 cascade: true 以级联删除', 'has_children');
 			}
+			// A product owns its research rows outright; its projects own the
+			// planning rows. Leaving either behind creates invisible orphans that
+			// still occupy the file and can never be reached from the panel again.
+			const personas = state.personas.filter((entry) => entry.productId === product.id);
+			const sources = state.sources.filter((entry) => entry.productId === product.id);
+			const features = state.features.filter((entry) => entry.productId === product.id);
+			const insights = state.insights.filter((entry) => entry.productId === product.id);
+			const journeys = state.journeys.filter((entry) => projectIds.has(entry.projectId));
+			const storyMaps = state.storyMaps.filter((entry) => projectIds.has(entry.projectId));
+			const themes = state.themes.filter((entry) => projectIds.has(entry.projectId));
+			const epics = state.epics.filter((entry) => projectIds.has(entry.projectId));
 			state.products = state.products.filter((entry) => entry.id !== product.id);
 			state.projects = state.projects.filter((entry) => projectIds.has(entry.id) !== true);
 			state.boards = state.boards.filter((entry) => boardIds.has(entry.id) !== true);
 			state.stories = state.stories.filter((entry) => projectIds.has(entry.projectId) !== true);
+			state.personas = state.personas.filter((entry) => entry.productId !== product.id);
+			state.sources = state.sources.filter((entry) => entry.productId !== product.id);
+			state.features = state.features.filter((entry) => entry.productId !== product.id);
+			state.insights = state.insights.filter((entry) => entry.productId !== product.id);
+			state.journeys = state.journeys.filter((entry) => projectIds.has(entry.projectId) !== true);
+			state.storyMaps = state.storyMaps.filter((entry) => projectIds.has(entry.projectId) !== true);
+			state.themes = state.themes.filter((entry) => projectIds.has(entry.projectId) !== true);
+			state.epics = state.epics.filter((entry) => projectIds.has(entry.projectId) !== true);
 			recordActivity(state, 'product.deleted', product.name, {}, at);
-			return { ok: true, value: { deleted: { products: 1, projects: projects.length, boards: boards.length, stories: stories.length } }, changed: true };
+			return {
+				ok: true,
+				value: {
+					deleted: {
+						products: 1,
+						projects: projects.length,
+						boards: boards.length,
+						stories: stories.length,
+						personas: personas.length,
+						sources: sources.length,
+						features: features.length,
+						insights: insights.length,
+						journeys: journeys.length,
+						storyMaps: storyMaps.length,
+						themes: themes.length,
+						epics: epics.length
+					}
+				},
+				changed: true
+			};
 		}
 
 		/* ------------------------------------------------------------ projects */
@@ -1280,11 +1344,33 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 			if (body.cascade === false && stories.length > 0) {
 				throw new BadInput('项目下仍有故事；传 cascade: true 以级联删除', 'has_children');
 			}
+			const journeys = state.journeys.filter((entry) => entry.projectId === project.id);
+			const storyMaps = state.storyMaps.filter((entry) => entry.projectId === project.id);
+			const themes = state.themes.filter((entry) => entry.projectId === project.id);
+			const epics = state.epics.filter((entry) => entry.projectId === project.id);
 			state.projects = state.projects.filter((entry) => entry.id !== project.id);
 			state.boards = state.boards.filter((entry) => boardIds.has(entry.id) !== true);
 			state.stories = state.stories.filter((entry) => entry.projectId !== project.id);
+			state.journeys = state.journeys.filter((entry) => entry.projectId !== project.id);
+			state.storyMaps = state.storyMaps.filter((entry) => entry.projectId !== project.id);
+			state.themes = state.themes.filter((entry) => entry.projectId !== project.id);
+			state.epics = state.epics.filter((entry) => entry.projectId !== project.id);
 			recordActivity(state, 'project.deleted', project.name, {}, at);
-			return { ok: true, value: { deleted: { projects: 1, boards: boards.length, stories: stories.length } }, changed: true };
+			return {
+				ok: true,
+				value: {
+					deleted: {
+						projects: 1,
+						boards: boards.length,
+						stories: stories.length,
+						journeys: journeys.length,
+						storyMaps: storyMaps.length,
+						themes: themes.length,
+						epics: epics.length
+					}
+				},
+				changed: true
+			};
 		}
 
 		/* -------------------------------------------------------------- boards */
@@ -1829,12 +1915,32 @@ export function mutate(state, rawAction, input = {}, { clock = () => new Date().
 			return importStories(state, body, { clock, at });
 		}
 
+		/* -------------------------------------------------------- orphan sweep */
+		case 'purge_orphans':
+		case 'orphans_purge': {
+			// Documents written before the cascade fix (or edited by hand) can hold
+			// rows whose owner is gone. They are unreachable from every view, so
+			// sweeping them is safe; report exactly what was removed.
+			const counts = purgeOrphans(state);
+			const removed = Object.values(counts).reduce((sum, value) => sum + value, 0);
+			if (removed > 0) recordActivity(state, 'store.orphans_purged', String(removed), {}, at);
+			return { ok: true, value: { purged: counts, total: removed }, changed: removed > 0 };
+		}
+
 		/* ---------------------------------------------------------------- reset */
 		case 'reset_store':
 		case 'reset':
 		case 'store_reset': {
 			state.products = [];
+			state.sources = [];
+			state.personas = [];
+			state.features = [];
+			state.insights = [];
 			state.projects = [];
+			state.journeys = [];
+			state.storyMaps = [];
+			state.themes = [];
+			state.epics = [];
 			state.boards = [];
 			state.stories = [];
 			state.activity = [];

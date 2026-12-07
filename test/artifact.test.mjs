@@ -381,3 +381,88 @@ test('a schema v1 document is upgraded without losing stories', () => {
 	assert.equal(state.projects[0].planning.objective, '');
 	assert.deepEqual(state.personas, []);
 });
+
+/* ------------------------------------------------------------------ */
+/* Cascade integrity                                                  */
+/* ------------------------------------------------------------------ */
+
+test('deleting a product removes its research rows and its projects\' planning rows', () => {
+	const state = emptyState();
+	mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE }, { clock: clockOf });
+	mutate(state, 'import_artifact', { document: PLANNING_FIXTURE }, { clock: clockOf });
+	assert.equal(state.personas.length, 1);
+	assert.equal(state.features.length, 1);
+	assert.equal(state.epics.length, 1);
+
+	const product = state.products[0];
+	const result = mutate(state, 'delete_product', { id: product.id, cascade: true }, { clock: clockOf });
+	assert.equal(result.ok, true);
+	assert.equal(result.value.deleted.personas, 1);
+	assert.equal(result.value.deleted.features, 1);
+	assert.equal(result.value.deleted.sources, 1);
+	assert.equal(result.value.deleted.insights, 1);
+	assert.equal(result.value.deleted.themes, 1);
+	assert.equal(result.value.deleted.epics, 1);
+	assert.equal(result.value.deleted.journeys, 1);
+	assert.equal(result.value.deleted.storyMaps, 1);
+
+	// Nothing survives except the (now empty) activity feed.
+	assert.deepEqual(state.personas, []);
+	assert.deepEqual(state.features, []);
+	assert.deepEqual(state.sources, []);
+	assert.deepEqual(state.insights, []);
+	assert.deepEqual(state.themes, []);
+	assert.deepEqual(state.epics, []);
+	assert.deepEqual(state.journeys, []);
+	assert.deepEqual(state.storyMaps, []);
+	assert.deepEqual(state.projects, []);
+	assert.deepEqual(state.stories, []);
+	assert.equal(state.products.length, 0);
+});
+
+test('deleting a project removes its planning rows but keeps the product research', () => {
+	const state = emptyState();
+	mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE }, { clock: clockOf });
+	mutate(state, 'import_artifact', { document: PLANNING_FIXTURE }, { clock: clockOf });
+	const project = state.projects.find((entry) => entry.epics > 0 || state.epics.some((epic) => epic.projectId === entry.id));
+	const result = mutate(state, 'delete_project', { id: project.id }, { clock: clockOf });
+	assert.equal(result.ok, true);
+	assert.equal(result.value.deleted.epics, 1);
+	assert.equal(result.value.deleted.themes, 1);
+	assert.deepEqual(state.epics, []);
+	assert.deepEqual(state.themes, []);
+	// Research belongs to the product, not the project: it stays.
+	assert.equal(state.personas.length, 1);
+	assert.equal(state.features.length, 1);
+});
+
+test('purge_orphans removes unreachable rows and reports what it removed', () => {
+	const state = emptyState();
+	mutate(state, 'import_artifact', { document: PLANNING_FIXTURE }, { clock: clockOf });
+	// Simulate the pre-fix state: drop the project without cleaning up after it.
+	state.projects = [];
+	const result = mutate(state, 'purge_orphans', {}, { clock: clockOf });
+	assert.equal(result.ok, true);
+	assert.equal(result.value.total > 0, true);
+	assert.equal(result.value.purged.themes, 1);
+	assert.equal(result.value.purged.epics, 1);
+	assert.equal(result.value.purged.journeys, 1);
+	assert.equal(result.value.purged.storyMaps, 1);
+	assert.deepEqual(state.themes, []);
+	assert.deepEqual(state.epics, []);
+
+	// A clean document is a no-op.
+	const again = mutate(state, 'purge_orphans', {}, { clock: clockOf });
+	assert.equal(again.value.total, 0);
+	assert.equal(again.changed, false);
+});
+
+test('reset_store clears every collection, research and planning included', () => {
+	const state = emptyState();
+	mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE }, { clock: clockOf });
+	mutate(state, 'import_artifact', { document: PLANNING_FIXTURE }, { clock: clockOf });
+	mutate(state, 'reset_store', { seedDemo: false }, { clock: clockOf });
+	for (const key of ['products', 'personas', 'sources', 'features', 'insights', 'projects', 'journeys', 'storyMaps', 'themes', 'epics', 'boards', 'stories', 'activity']) {
+		assert.deepEqual(state[key], [], `${key} is empty after reset`);
+	}
+});

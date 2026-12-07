@@ -222,7 +222,7 @@ dsh-story-board/
 ## 开发与测试
 
 ```bash
-npm test          # 52 个测试
+npm test          # 56 个测试
 npm run check     # 语法检查 + 全部测试
 ```
 
@@ -231,7 +231,7 @@ npm run check     # 语法检查 + 全部测试
 | 文件 | 覆盖 |
 |---|---|
 | `test/store.test.mjs` | 层级/编号、状态与 WIP、排序、Markdown 解析、幂等导入、级联删除、持久化、并发串行化、跨实例刷新、写失败回滚 |
-| `test/artifact.test.mjs` | 产物识别、Connextra 中英解析、两份产物的字段映射、schema 漂移归一、幂等重导、评审不覆盖、DoR 警告、14 个查询视图、**真实 OpenCode 产物**、v1→v2 迁移 |
+| `test/artifact.test.mjs` | 产物识别、Connextra 中英解析、两份产物的字段映射、schema 漂移归一、幂等重导、评审不覆盖、DoR 警告、14 个查询视图、**真实 OpenCode 产物**、v1→v2 迁移、级联完整性与孤儿清理 |
 | `test/routes.test.mjs` | 工具与路由注册、`import-artifact`（成功/缺参/缺文件/坏 JSON/错类型）、`compose-discovery` 双语、`command` 评审与未知 action |
 | `test/prompt.test.mjs` | 两段提示词的结构与关键约束 |
 | `test/host.test.mjs` | 原生目录选择器能力探测 |
@@ -248,7 +248,8 @@ npm run check     # 语法检查 + 全部测试
 - 拖拽只改状态与同列顺序；跨泳道改 Epic/负责人请用抽屉。
 - 窄窗口可用但没有移动端专门布局。
 - 故事地图/规划渲染为只读视图（编辑走工具或抽屉），后续可加内联编辑。
-- 后续：`story_board_export`（导出 Markdown/CSV）、迭代指标、批量选择移动、评审批量操作。
+- 后续：`story_board_export`（导出 Markdown/CSV）、迭代指标、批量选择移动、批量评审、迭代燃尽图。
+- `purge_orphans` 只清理"拥有者已不存在"的行；v0.3.0 及更早版本留下的孤儿需要手动调一次。
 
 ## 参考
 
@@ -273,7 +274,7 @@ A **product-discovery → delivery** bundle for [DeepSeek Harness](https://githu
 
 Nine tabs (overview, products, projects, board, stories, research, planning, story map, review), three tools (`story_board_query` with 14 views, `story_board_apply` with 43 actions, `story_board_import` with three input modes), and five authenticated `/api` routes.
 
-`npm test` runs 52 tests: domain, artifact mapping against the real OpenCode artifacts, host routes, prompt composition, and two jsdom panel smokes.
+`npm test` runs 56 tests: domain, artifact mapping against the real OpenCode artifacts, host routes, prompt composition, and two jsdom panel smokes.
 
 Data lives in `~/.dsh/story-board/store.json` (schema v2, auto-upgrades v1). No runtime dependencies.
 
