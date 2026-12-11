@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
 
 		const DICT = {
 			zh: {
-				'app.title': '用户故事看板',
+				'app.title': '项目管理',
 				'app.subtitle': '产品 → 项目 → 看板 → 故事',
 				'common.refresh': '刷新',
 				'common.new': '新建',
@@ -318,7 +318,7 @@ window.__ModuleLoader__.load({
 				'error.actionFailed': '操作失败'
 			},
 			en: {
-				'app.title': 'User story board',
+				'app.title': 'Project Management',
 				'app.subtitle': 'Products → projects → boards → stories',
 				'common.refresh': 'Refresh',
 				'common.new': 'New',
@@ -988,6 +988,193 @@ window.__ModuleLoader__.load({
 				'activity.projectImpactUpdated': 'Updated the impact map'
 			}
 		};
+		/* Quickstart: idea → discovery → first reviewable plan. */
+		const START_DICT = {
+			zh: {
+				"start.eyebrow": "AI PM · 项目管理",
+				"start.cta": "快速开始",
+				"start.title": "快速开始",
+				"start.subtitle": "选一个起点，AI 做发现与规划，你只做判断与评审。",
+				"start.step1": "选择起点",
+				"start.step2": "给 AI 一点方向",
+				"start.step3": "确认并启动",
+				"start.path.idea.title": "从想法开始",
+				"start.path.idea.desc": "只有一个想法？AI 会做产品发现、用户旅程与首版规划，再把故事落到看板。",
+				"start.path.product.title": "剖析一个产品 / 竞品",
+				"start.path.product.desc": "给出官网或文档，AI 先建立事实与 JTBD，再推导用户故事。",
+				"start.path.repo.title": "已有代码项目",
+				"start.path.repo.desc": "从本地代码库反向推导产品现状与故事；适合接手存量系统。",
+				"start.recommended": "推荐",
+				"start.manual": "手动创建产品与项目",
+				"start.next": "下一步",
+				"start.back": "上一步",
+				"start.copy": "复制提示词",
+				"start.copied": "已复制提示词",
+				"start.create": "创建并交给 AI",
+				"start.starting": "正在启动…",
+				"start.composing": "正在生成提示词…",
+				"start.needProduct": "先填写产品名称",
+				"start.needIdea": "用一句话说清要解决的问题",
+				"start.productName": "产品名称",
+				"start.productNamePlaceholder": "例如：郊区赶高铁助手",
+				"start.idea": "一句话说明：为谁解决什么问题",
+				"start.ideaPlaceholder": "例如：让第一次去大兴机场的人，也能准确判断几点出门、在哪一站下车。",
+				"start.audience": "目标用户",
+				"start.audiencePlaceholder": "例如：不熟悉机场流程的城郊通勤者",
+				"start.scope": "本期范围",
+				"start.scopePlaceholder": "例如：第一版只做核心链路",
+				"start.projectName": "项目名称",
+				"start.projectNameHint": "默认「产品名 产品规划」；AI 导入时会落到这个项目。",
+				"start.timebox": "时间盒（可选）",
+				"start.startDate": "开始",
+				"start.endDate": "结束",
+				"start.url": "官网 / 文档入口（可选）",
+				"start.focus": "重点关注（可选）",
+				"start.aiDoes": "AI 会做",
+				"start.youDo": "你负责",
+				"start.aiList": "产品事实与 JTBD → 用户旅程 → 故事地图与发布切片 → 导入看板",
+				"start.youList": "给方向 → 逐条评审（通过 / 退回）→ 随时改卡片与状态",
+				"start.prompt": "将发送给 AI 的提示词（可编辑）",
+				"start.handoffNote": "AI 只做初稿；产出的每一条都能在看板、故事抽屉和研究页直接改。",
+				"start.existing": "将为现有产品「{name}」补齐计划。",
+				"start.started": "已建好产品与项目，提示词已填入 DSH 会话。",
+				"start.needPrompt": "提示词还没生成",
+				"start.language": "提示词语言",
+				"start.modeIdea": "从想法",
+				"start.modeProduct": "剖析产品",
+				"start.startFailed": "启动失败：{message}",
+				"start.placeholderProject": "例如：Q1 增长计划",
+				"overview.launchTitle": "把一个想法，变成可评审的计划",
+				"overview.launchHint": "AI PM 先做产品发现与规划，把结果落成可评审的用户故事；你可以随时改卡片、调优先级、推进状态。",
+				"overview.launchYou1": "你说清方向",
+				"overview.launchYou1Sub": "一句话 + 目标用户 + 本期范围",
+				"overview.launchAi": "AI 做发现与规划",
+				"overview.launchAiSub": "研究 → 旅程 → 地图 → 切片",
+				"overview.launchYou2": "你逐条评审",
+				"overview.launchYou2Sub": "通过 / 退回，随时改卡片",
+				"overview.launchNote": "大约 10 分钟走完第一轮：研究 → 旅程 → 故事地图 → 发布切片 → 看板。",
+				"overview.launchRepo": "从已有项目开始",
+				"overview.launchDemo": "先看演示看板",
+				"overview.launchManual": "手动创建",
+				"progress.title": "起步进度",
+				"progress.hint": "AI 回填后自动打勾；重新打开面板会刷新。",
+				"progress.step.product": "产品",
+				"progress.step.project": "项目",
+				"progress.step.research": "产品研究",
+				"progress.step.journey": "旅程与地图",
+				"progress.step.slice": "发布切片",
+				"progress.step.stories": "故事",
+				"progress.step.review": "评审",
+				"progress.detail.product": "已建立",
+				"progress.detail.project": "{n} 个项目",
+				"progress.detail.research": "{personas} 角色 · {features} 能力 · {sources} 来源",
+				"progress.detail.journey": "{journeys} 条旅程 · {maps} 张地图",
+				"progress.detail.slice": "{n} 块看板",
+				"progress.detail.stories": "{n} 条交付故事",
+				"progress.detail.review": "{approved} / {total} 已评审",
+				"progress.action.product": "编辑产品",
+				"progress.action.project": "新建项目",
+				"progress.action.research": "让 AI 做研究",
+				"progress.action.journey": "让 AI 补齐规划",
+				"progress.action.slice": "新建看板",
+				"progress.action.stories": "新建故事",
+				"progress.action.review": "去评审",
+				"progress.now": "下一步",
+			},
+			en: {
+				"start.eyebrow": "AI PM · Project Management",
+				"start.cta": "Quick start",
+				"start.title": "Quick start",
+				"start.subtitle": "Pick a starting point; the AI discovers and plans, you decide and review.",
+				"start.step1": "Starting point",
+				"start.step2": "Point the AI",
+				"start.step3": "Review and start",
+				"start.path.idea.title": "Start from an idea",
+				"start.path.idea.desc": "Have an idea? The AI runs discovery, journeys and a first plan, then lands stories on the board.",
+				"start.path.product.title": "Analyze a product / competitor",
+				"start.path.product.desc": "Give an official site or docs; the AI grounds facts and JTBD before deriving stories.",
+				"start.path.repo.title": "Existing codebase",
+				"start.path.repo.desc": "Reverse-engineer the current product and stories from a local checkout.",
+				"start.recommended": "Recommended",
+				"start.manual": "Create product and project manually",
+				"start.next": "Next",
+				"start.back": "Back",
+				"start.copy": "Copy prompt",
+				"start.copied": "Prompt copied",
+				"start.create": "Create and hand to AI",
+				"start.starting": "Starting…",
+				"start.composing": "Composing the prompt…",
+				"start.needProduct": "Enter a product name first",
+				"start.needIdea": "Say what problem it solves in one line",
+				"start.productName": "Product name",
+				"start.productNamePlaceholder": "e.g. Suburb-to-station assistant",
+				"start.idea": "One line: who, and what problem",
+				"start.ideaPlaceholder": "e.g. Help first-time flyers decide exactly when to leave and where to get off.",
+				"start.audience": "Target users",
+				"start.audiencePlaceholder": "e.g. Suburban commuters unfamiliar with airport flows",
+				"start.scope": "Scope for this release",
+				"start.scopePlaceholder": "e.g. v1 covers the core loop only",
+				"start.projectName": "Project name",
+				"start.projectNameHint": "Defaults to \"<product> planning\"; imports land in this project.",
+				"start.timebox": "Timebox (optional)",
+				"start.startDate": "Start",
+				"start.endDate": "End",
+				"start.url": "Official site or docs (optional)",
+				"start.focus": "Focus (optional)",
+				"start.aiDoes": "The AI will",
+				"start.youDo": "You will",
+				"start.aiList": "Product facts and JTBD → journeys → story map and release slices → import onto the board",
+				"start.youList": "Set direction → review each item (approve / return) → edit cards and status anytime",
+				"start.prompt": "Prompt to send (editable)",
+				"start.handoffNote": "The AI drafts; everything stays editable in the board, story drawer and research tab.",
+				"start.existing": "Completing the plan for existing product \"{name}\".",
+				"start.started": "Product and project created; the prompt is in your DSH draft.",
+				"start.needPrompt": "The prompt is not ready yet",
+				"start.language": "Prompt language",
+				"start.modeIdea": "From an idea",
+				"start.modeProduct": "Analyze a product",
+				"start.startFailed": "Could not start: {message}",
+				"start.placeholderProject": "e.g. Q1 growth plan",
+				"overview.launchTitle": "Turn an idea into a reviewable plan",
+				"overview.launchHint": "The AI PM runs discovery and planning, then lands reviewable user stories; you can edit cards, priorities and status at any time.",
+				"overview.launchYou1": "You set direction",
+				"overview.launchYou1Sub": "One line + users + scope",
+				"overview.launchAi": "AI discovers and plans",
+				"overview.launchAiSub": "Research → journeys → map → slices",
+				"overview.launchYou2": "You review each item",
+				"overview.launchYou2Sub": "Approve / return, edit anytime",
+				"overview.launchNote": "The first loop takes about 10 minutes: research → journeys → story map → release slices → board.",
+				"overview.launchRepo": "Start from a codebase",
+				"overview.launchDemo": "Explore the demo board",
+				"overview.launchManual": "Create manually",
+				"progress.title": "Kickoff progress",
+				"progress.hint": "Ticks itself after the AI imports; refreshes when the panel regains focus.",
+				"progress.step.product": "Product",
+				"progress.step.project": "Project",
+				"progress.step.research": "Research",
+				"progress.step.journey": "Journey & map",
+				"progress.step.slice": "Release slice",
+				"progress.step.stories": "Stories",
+				"progress.step.review": "Review",
+				"progress.detail.product": "Created",
+				"progress.detail.project": "{n} projects",
+				"progress.detail.research": "{personas} personas · {features} capabilities · {sources} sources",
+				"progress.detail.journey": "{journeys} journeys · {maps} maps",
+				"progress.detail.slice": "{n} boards",
+				"progress.detail.stories": "{n} delivery stories",
+				"progress.detail.review": "{approved}/{total} reviewed",
+				"progress.action.product": "Edit product",
+				"progress.action.project": "New project",
+				"progress.action.research": "Run AI discovery",
+				"progress.action.journey": "Complete the plan",
+				"progress.action.slice": "New board",
+				"progress.action.stories": "New story",
+				"progress.action.review": "Review",
+				"progress.now": "Next",
+			},
+		};
+		Object.assign(DICT.zh, START_DICT.zh);
+		Object.assign(DICT.en, START_DICT.en);
 		Object.assign(DICT.zh, DICT_EXTRA.zh);
 		Object.assign(DICT.en, DICT_EXTRA.en);
 
@@ -1246,6 +1433,79 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 .sb-review-actions{display:flex;align-items:center;gap:5px;flex:none;flex-wrap:wrap}
 .sb-inline-empty{font-size:11.5px;color:var(--dsw-alias-label-tertiary);padding:8px 0}
 .sb-tabs-sub{display:flex;gap:5px;margin-bottom:4px;flex-wrap:wrap}
+/* Kickoff: launchpad, progress rail, and the quickstart wizard. */
+.sb-launch{max-width:820px;margin:clamp(18px,5vh,48px) auto 0;padding:8px 4px}
+.sb-launch-card{position:relative;overflow:hidden;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:16px;padding:26px 28px 22px}
+.sb-launch-card::before{content:"";position:absolute;left:-18%;top:-60%;width:70%;height:260px;background:radial-gradient(closest-side,color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent),transparent 72%);pointer-events:none}
+.sb-launch-eyebrow{position:relative;display:inline-flex;align-items:center;gap:5px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-brand-primary);font-weight:650;margin-bottom:11px}
+.sb-launch-title{position:relative;font-size:22px;font-weight:650;margin:0 0 8px;line-height:1.3;letter-spacing:-.01em;max-width:560px}
+.sb-launch-hint{position:relative;font-size:12.5px;line-height:1.75;color:var(--dsw-alias-label-secondary);margin:0 0 18px;max-width:600px}
+.sb-launch-actions{position:relative;display:flex;gap:9px;flex-wrap:wrap}
+.sb-launch-flow{position:relative;display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin:20px 0 0}
+.sb-launch-step{flex:1 1 170px;display:flex;align-items:flex-start;gap:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:11px;padding:10px 11px;background:var(--dsw-alias-bg-layer-1);min-width:0}
+.sb-launch-step-icon{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-brand-primary);flex:none}
+.sb-launch-step-text{min-width:0}
+.sb-launch-step-title{font-size:11.5px;font-weight:650;line-height:1.4}
+.sb-launch-step-sub{font-size:10.5px;color:var(--dsw-alias-label-tertiary);line-height:1.5;margin-top:1px}
+.sb-launch-arrow{display:inline-flex;align-items:center;color:var(--dsw-alias-label-tertiary);flex:none}
+.sb-launch-note{position:relative;font-size:10.5px;line-height:1.65;color:var(--dsw-alias-label-tertiary);margin:16px 0 0}
+.sb-launch-manual{margin-top:9px;font-size:11.5px;font-weight:500;color:var(--dsw-alias-label-secondary)}
+.sb-kick{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:13px 16px 12px;margin-bottom:14px}
+.sb-kick-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sb-kick-title{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:650}
+.sb-kick-count{font-size:10px;font-weight:600;color:var(--dsw-alias-label-tertiary);background:var(--dsw-alias-bg-layer-2);border-radius:999px;padding:0 6px;line-height:1.7;font-variant-numeric:tabular-nums}
+.sb-kick-hint{margin-left:auto;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}
+.sb-kick-bar{display:flex;gap:4px;margin-bottom:10px}
+.sb-kick-seg{height:3px;flex:1;border-radius:999px;background:var(--dsw-alias-bg-layer-3)}
+.sb-kick-seg-done{background:var(--dsw-alias-brand-primary)}
+.sb-kick-seg-now{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 55%,var(--dsw-alias-bg-layer-3))}
+.sb-kick-steps{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}
+.sb-kick-step{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.sb-kick-dot{width:14px;height:14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);display:inline-flex;align-items:center;justify-content:center;font-size:8px;color:var(--dsw-alias-label-tertiary);flex:none;font-variant-numeric:tabular-nums}
+.sb-kick-step-done{color:var(--dsw-alias-label-secondary)}
+.sb-kick-step-done .sb-kick-dot{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
+.sb-kick-step-now{color:var(--dsw-alias-label-primary);font-weight:600}
+.sb-kick-step-now .sb-kick-dot{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.sb-kick-now{display:flex;align-items:center;gap:12px;margin-top:11px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1)}
+.sb-kick-now-main{flex:1;min-width:0}
+.sb-kick-now-title{font-size:12px;font-weight:600}
+.sb-kick-now-detail{font-size:10.5px;color:var(--dsw-alias-label-tertiary);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-wiz{display:flex;flex-direction:column;gap:14px;padding-top:2px}
+.sb-wiz-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-tertiary)}
+.sb-wiz-step{display:inline-flex;align-items:center;gap:6px}
+.sb-wiz-step b{width:19px;height:19px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);font-size:9.5px;font-weight:650;color:var(--dsw-alias-label-secondary)}
+.sb-wiz-step-active{color:var(--dsw-alias-label-primary);font-weight:600}
+.sb-wiz-step-active b{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent)}
+.sb-wiz-step-done b{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
+.sb-wiz-line{width:20px;height:1px;background:var(--dsw-alias-border-l2);display:inline-block}
+.sb-wiz-tabs{display:flex;gap:5px;margin-bottom:2px}
+.sb-wiz-banner{display:flex;align-items:center;gap:6px;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border-radius:8px;padding:7px 9px}
+.sb-path-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sb-path{display:flex;flex-direction:column;gap:6px;text-align:left;font:inherit;color:inherit;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:13px 14px;cursor:pointer;min-width:0;transition:border-color .12s,background .12s}
+.sb-path:hover{border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-hover)}
+.sb-path:focus-visible{outline:2px solid var(--dsw-alias-border-l4);outline-offset:1px}
+.sb-path-selected{border-color:var(--dsw-alias-brand-primary)}
+.sb-path-head{display:flex;align-items:center;gap:7px;min-width:0}
+.sb-path-icon{color:var(--dsw-alias-brand-primary);display:inline-flex;flex:none}
+.sb-path-title{font-size:12.5px;font-weight:650;flex:1;min-width:0}
+.sb-path-cta{color:var(--dsw-alias-label-tertiary);display:inline-flex;flex:none}
+.sb-path-desc{font-size:11px;line-height:1.65;color:var(--dsw-alias-label-secondary)}
+.sb-path-repo{grid-column:1 / -1;flex-direction:row;align-items:center;gap:12px}
+.sb-path-repo .sb-path-head{flex:none}
+.sb-path-repo .sb-path-desc{flex:1;text-align:right;max-width:none;margin-left:12px}
+.sb-date-field{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}
+.sb-wiz-handoff{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sb-wiz-do{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:11px 12px;background:var(--dsw-alias-bg-layer-1)}
+.sb-wiz-do-title{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--dsw-alias-label-secondary);margin-bottom:5px}
+.sb-wiz-do-body{font-size:11px;line-height:1.7}
+.sb-wiz-prompt{min-height:300px}
+.sb-wiz-note{font-size:10.5px;line-height:1.6;color:var(--dsw-alias-label-tertiary);margin:0}
+@media (max-width:720px){
+  .sb-path-grid,.sb-wiz-handoff,.sb-wiz .sb-grid-2{grid-template-columns:1fr}
+  .sb-path-repo{flex-direction:column;align-items:flex-start}
+  .sb-path-repo .sb-path-desc{margin-left:0;max-width:none;text-align:left}
+  .sb-kick-hint{display:none}
+}
 @media (max-width:900px){
   .sb-grid-2wide{grid-template-columns:1fr}
   .sb-head{padding:14px 16px 8px}
@@ -1254,6 +1514,8 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
   .sb-scroll{padding:14px 16px 40px}
   .sb-board-wrap{padding:10px 12px 14px}
   .sb-search input{width:150px}
+  .sb-launch-card{padding:20px 18px 18px}
+  .sb-launch-title{font-size:19px}
 }
 `;
 
@@ -1295,7 +1557,8 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 			pickDirectory: async () => (await post('pick-directory', {})).value,
 			composeImport: async (body) => (await post('compose-import', body)).value,
 			importArtifact: async (body) => post('import-artifact', body),
-			composeDiscovery: async (body) => (await post('compose-discovery', body)).value
+			composeDiscovery: async (body) => (await post('compose-discovery', body)).value,
+			composeStart: async (body) => (await post('compose-start', body)).value
 		};
 
 		/**
@@ -1386,7 +1649,9 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 				h('path', { d: 'M4.5 3L7.5 6L4.5 9' })),
 			empty: (size = 22) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' },
 				h('rect', { x: 3, y: 4.5, width: 18, height: 15, rx: 2.5 }),
-				h('path', { d: 'M3 9h18M8 13h8M8 16h5' }))
+				h('path', { d: 'M3 9h18M8 13h8M8 16h5' })),
+			spark: (size = 12) => h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round' },
+				h('path', { d: 'M8 1.7l1.6 4.4 4.4 1.6-4.4 1.6L8 13.7 6.4 9.3 2 7.7l4.4-1.6z' }))
 		};
 
 		/* ------------------------------------------------------------------ */
@@ -1657,7 +1922,114 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 				h('p', { className: 'sb-panel-hint' }, t('overview.distributionHint')));
 		}
 
-		function Overview({ snapshot, context, onGoto, onSeed, onNewProduct, onOpenStory, onNewProject, busy, t }) {
+		/* ------------------------------------------------------------------ */
+		/* Kickoff: launchpad + progress                                      */
+		/* ------------------------------------------------------------------ */
+
+		/** The seven steps that turn a new product into a reviewed plan. */
+		function kickoffSteps(snapshot, context, t) {
+			const product = context.product;
+			const project = context.project;
+			const productId = product?.id;
+			const projectId = project?.id;
+			const personas = (snapshot.personas ?? []).filter((row) => row.productId === productId);
+			const features = (snapshot.features ?? []).filter((row) => row.productId === productId);
+			const sources = (snapshot.sources ?? []).filter((row) => row.productId === productId);
+			const journeys = (snapshot.journeys ?? []).filter((row) => row.projectId === projectId);
+			const maps = (snapshot.storyMaps ?? []).filter((row) => row.projectId === projectId);
+			const boards = (snapshot.boards ?? []).filter((row) => row.projectId === projectId);
+			const stories = (snapshot.stories ?? []).filter((row) => row.projectId === projectId && row.stage !== 'discovery');
+			// Kickoff review means every delivery story has a human decision
+			// (approved or returned); epics/themes can be reviewed afterwards.
+			const decided = stories.filter((row) => {
+				const status = reviewStatusOf(row);
+				return status === 'approved' || status === 'changes_requested';
+			}).length;
+			return [
+				{ id: 'product', done: product !== undefined, detail: product?.name ?? '' },
+				{ id: 'project', done: project !== undefined, detail: t('progress.detail.project', { n: context.productProjects.length }) },
+				{
+					id: 'research',
+					done: personas.length + features.length + sources.length > 0,
+					detail: t('progress.detail.research', { personas: personas.length, features: features.length, sources: sources.length })
+				},
+				{
+					id: 'journey',
+					done: journeys.length + maps.length > 0,
+					detail: t('progress.detail.journey', { journeys: journeys.length, maps: maps.length })
+				},
+				{ id: 'slice', done: boards.length > 0, detail: t('progress.detail.slice', { n: boards.length }) },
+				{ id: 'stories', done: stories.length > 0, detail: t('progress.detail.stories', { n: stories.length }) },
+				{ id: 'review', done: stories.length > 0 && decided === stories.length, detail: t('progress.detail.review', { approved: decided, total: stories.length }) }
+			];
+		}
+
+		/** The live "what is left before this product can be planned" rail. */
+		function KickoffProgress({ snapshot, context, onAction, t }) {
+			if (context.product === undefined) return undefined;
+			const steps = kickoffSteps(snapshot, context, t);
+			const done = steps.filter((step) => step.done).length;
+			if (done === steps.length) return undefined;
+			const currentIndex = steps.findIndex((step) => step.done !== true);
+			const current = steps[currentIndex];
+			const action = t(`progress.action.${current.id}`);
+			return h('div', { className: 'sb-kick' },
+				h('div', { className: 'sb-kick-head' },
+					h('div', { className: 'sb-kick-title' },
+						t('progress.title'),
+						h('span', { className: 'sb-kick-count' }, `${String(done)}/${String(steps.length)}`)),
+					h('div', { className: 'sb-kick-hint' }, t('progress.hint'))),
+				h('div', { className: 'sb-kick-bar' }, steps.map((step, index) => h('span', {
+					key: step.id,
+					className: `sb-kick-seg${step.done === true ? ' sb-kick-seg-done' : index === currentIndex ? ' sb-kick-seg-now' : ''}`
+				}))),
+				h('div', { className: 'sb-kick-steps' }, steps.map((step, index) => h('div', {
+					key: step.id,
+					className: `sb-kick-step${step.done === true ? ' sb-kick-step-done' : index === currentIndex ? ' sb-kick-step-now' : ''}`,
+					title: step.detail
+				},
+					h('span', { className: 'sb-kick-dot' }, step.done === true ? Icon.check(8) : String(index + 1)),
+					h('span', null, t(`progress.step.${step.id}`))))),
+				h('div', { className: 'sb-kick-now' },
+					h('div', { className: 'sb-kick-now-main' },
+						h('div', { className: 'sb-kick-now-title' }, `${t('progress.now')} · ${action}`),
+						h('div', { className: 'sb-kick-now-detail' }, current.detail)),
+					h(Button, {
+						variant: 'primary',
+						size: 'sm',
+						icon: current.id === 'review' ? Icon.right(11) : Icon.spark(11),
+						onClick: () => onAction(current.id)
+					}, action)));
+		}
+
+		/** Zero-state hero: three ways in, one promise (AI drafts, you decide). */
+		function Launchpad({ onStart, onImportRepo, onSeed, onManual, busy, t }) {
+			const flow = [
+				{ key: 'you1', title: t('overview.launchYou1'), sub: t('overview.launchYou1Sub'), icon: Icon.edit(12) },
+				{ key: 'ai', title: t('overview.launchAi'), sub: t('overview.launchAiSub'), icon: Icon.spark(12) },
+				{ key: 'you2', title: t('overview.launchYou2'), sub: t('overview.launchYou2Sub'), icon: Icon.check(11) }
+			];
+			return h('div', { className: 'sb-launch' },
+				h('div', { className: 'sb-launch-card' },
+					h('div', { className: 'sb-launch-eyebrow' }, Icon.spark(11), t('start.eyebrow')),
+					h('h2', { className: 'sb-launch-title' }, t('overview.launchTitle')),
+					h('p', { className: 'sb-launch-hint' }, t('overview.launchHint')),
+					h('div', { className: 'sb-launch-actions' },
+						h(Button, { variant: 'primary', icon: Icon.spark(12), onClick: onStart }, t('start.cta')),
+						h(Button, { icon: Icon.folder(12), onClick: onImportRepo }, t('overview.launchRepo')),
+						h(Button, { variant: 'ghost', icon: Icon.board(12), onClick: onSeed, disabled: busy === true }, t('overview.launchDemo'))),
+					h('div', { className: 'sb-launch-flow' }, flow.map((step, index) => h(React.Fragment, { key: step.key },
+						h('div', { className: 'sb-launch-step' },
+							h('span', { className: 'sb-launch-step-icon' }, step.icon),
+							h('div', { className: 'sb-launch-step-text' },
+								h('div', { className: 'sb-launch-step-title' }, step.title),
+								h('div', { className: 'sb-launch-step-sub' }, step.sub))),
+						index < flow.length - 1 ? h('span', { className: 'sb-launch-arrow', 'aria-hidden': 'true' }, Icon.right(10)) : undefined))),
+					h('p', { className: 'sb-launch-note' }, t('overview.launchNote')),
+					h('button', { type: 'button', className: 'sb-linklike sb-launch-manual', onClick: onManual }, t('overview.launchManual'))));
+		}
+
+		function Overview({ snapshot, context, onGoto, onSeed, onNewProduct, onOpenStory, onNewProject, onKickoff, onQuickstart, onImportRepo, onManual, busy, t }) {
 			const stories = snapshot.stories;
 			const products = snapshot.products;
 			const projects = snapshot.projects;
@@ -1679,22 +2051,14 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 			}
 
 			if (products.length === 0) {
-				return h('div', { className: 'sb-hero' },
-					h('div', { className: 'sb-hero-card' },
-						h('h2', { className: 'sb-hero-title' }, t('overview.emptyTitle')),
-						h('p', { className: 'sb-hero-hint' }, t('overview.emptyHint')),
-						h('div', { className: 'sb-hero-actions' },
-							h(Button, { variant: 'primary', icon: Icon.plus(13), onClick: onNewProduct }, t('overview.createProduct')),
-							h(Button, { icon: Icon.board(14), onClick: onSeed, disabled: busy === true }, t('overview.seed'))),
-						h('div', { className: 'sb-flow' },
-							h('span', { className: 'sb-flow-node' }, t('overview.flow.product')),
-							h('span', { className: 'sb-flow-arrow' }, '→'),
-							h('span', { className: 'sb-flow-node' }, t('overview.flow.project')),
-							h('span', { className: 'sb-flow-arrow' }, '→'),
-							h('span', { className: 'sb-flow-node' }, t('overview.flow.board')),
-							h('span', { className: 'sb-flow-arrow' }, '→'),
-							h('span', { className: 'sb-flow-node' }, t('overview.flow.story'))),
-						h('p', { className: 'sb-panel-hint' }, t('overview.flowHint'))));
+				return h(Launchpad, {
+					onStart: onQuickstart,
+					onImportRepo,
+					onSeed,
+					onManual,
+					busy,
+					t
+				});
 			}
 
 			const kpis = [
@@ -1765,6 +2129,7 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 					: h('div', { className: 'sb-list' }, activityRowsView));
 
 			return h('div', null,
+				h(KickoffProgress, { snapshot, context, onAction: onKickoff, t }),
 				h('div', { className: 'sb-kpis' },
 					kpis.map((kpi) => h('div', { key: kpi.label, className: 'sb-kpi' },
 						h('div', { className: 'sb-kpi-value', style: kpi.tone === undefined ? undefined : { color: kpi.tone } }, String(kpi.value)),
@@ -3597,6 +3962,279 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 		}
 
 		/* ------------------------------------------------------------------ */
+		/* Quickstart: idea → AI discovery → first reviewable plan            */
+		/* ------------------------------------------------------------------ */
+
+		function QuickstartDialog({ preset, products, onClose, onImportRepo, onManual, onLaunch, onDone, notify, t }) {
+			const [step, setStep] = useState(preset?.step === 2 ? 2 : 1);
+			const [mode, setMode] = useState(preset?.mode === 'product' ? 'product' : 'idea');
+			const [product, setProduct] = useState(preset?.product ?? '');
+			const [idea, setIdea] = useState(preset?.idea ?? '');
+			const [audience, setAudience] = useState('');
+			const [scope, setScope] = useState('');
+			const [projectName, setProjectName] = useState(preset?.projectName ?? '');
+			const [startDate, setStartDate] = useState('');
+			const [endDate, setEndDate] = useState('');
+			const [url, setUrl] = useState('');
+			const [focus, setFocus] = useState('');
+			const [language, setLanguage] = useState('zh');
+			const [prompt, setPrompt] = useState('');
+			const [composedProject, setComposedProject] = useState('');
+			const [composing, setComposing] = useState(false);
+			const [starting, setStarting] = useState(false);
+			const [error, setError] = useState('');
+
+			const existingProduct = useMemo(
+				() => (products ?? []).find((entry) => entry.name === product.trim()),
+				[products, product]
+			);
+
+			// Compose on entry to the last step so the hand-off shows the exact
+			// text the agent will receive; going back clears it and re-composes.
+			useEffect(() => {
+				if (step !== 3) return undefined;
+				let cancelled = false;
+				setComposing(true);
+				setError('');
+				setPrompt('');
+				api.composeStart({
+					mode,
+					product: product.trim(),
+					idea: idea.trim(),
+					audience: audience.trim(),
+					scope: scope.trim(),
+					projectName: projectName.trim(),
+					startDate: startDate.trim(),
+					endDate: endDate.trim(),
+					url: url.trim(),
+					focus: focus.trim(),
+					language,
+					existing: existingProduct !== undefined
+				}).then((value) => {
+					if (cancelled === true) return;
+					setPrompt(value.prompt ?? '');
+					setComposedProject(value.projectName ?? '');
+				}).catch((cause) => {
+					if (cancelled === true) return;
+					setError(String(cause?.message ?? cause));
+				}).finally(() => {
+					if (cancelled !== true) setComposing(false);
+				});
+				return () => {
+					cancelled = true;
+				};
+			}, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+			const next = () => {
+				if (product.trim() === '') {
+					setError(t('start.needProduct'));
+					return;
+				}
+				if (mode === 'idea' && idea.trim() === '') {
+					setError(t('start.needIdea'));
+					return;
+				}
+				setError('');
+				setStep(3);
+			};
+
+			const copyPrompt = async () => {
+				try {
+					await navigator.clipboard.writeText(prompt);
+					notify(t('start.copied'));
+				} catch {
+					notify(t('start.needPrompt'), 'warn');
+				}
+			};
+
+			const start = async () => {
+				if (prompt.trim() === '' || starting === true) return;
+				setStarting(true);
+				setError('');
+				try {
+					await onLaunch({
+						productName: product.trim(),
+						projectName: (composedProject || projectName).trim(),
+						idea: idea.trim() || scope.trim(),
+						scope: scope.trim(),
+						startDate: startDate.trim(),
+						endDate: endDate.trim()
+					});
+					let opened = false;
+					if (dsh !== null) {
+						try {
+							opened = (await dsh.fillConversation(prompt)) === true;
+						} catch {
+							opened = false;
+						}
+					}
+					if (opened !== true) {
+						let copied = false;
+						try {
+							await navigator.clipboard.writeText(prompt);
+							copied = true;
+						} catch {
+							// Clipboard access can be denied; the prompt stays visible until close.
+						}
+						if (dsh !== null) await dsh.openBlankConversation();
+						notify(copied === true ? t('import.runFallback') : t('start.needPrompt'), 'warn');
+					} else {
+						notify(t('start.started'));
+					}
+					onDone?.();
+					onClose();
+				} catch (cause) {
+					setError(t('start.startFailed', { message: String(cause?.message ?? cause) }));
+				} finally {
+					setStarting(false);
+				}
+			};
+
+			const projectPlaceholder = t('start.placeholderProject');
+			const stepHead = [1, 2, 3].map((number) => {
+				const state = step === number ? ' sb-wiz-step-active' : step > number ? ' sb-wiz-step-done' : '';
+				return h(React.Fragment, { key: number },
+					h('div', { className: `sb-wiz-step${state}` },
+						h('b', null, step > number ? Icon.check(9) : String(number)),
+						h('span', null, t(`start.step${number}`))),
+					number < 3 ? h('span', { className: 'sb-wiz-line', 'aria-hidden': 'true' }) : undefined);
+			});
+
+			const pathCards = h('div', { className: 'sb-path-grid' },
+				h('button', {
+					type: 'button',
+					className: `sb-path${mode === 'idea' ? ' sb-path-selected' : ''}`,
+					onClick: () => { setMode('idea'); setError(''); setStep(2); }
+				},
+					h('div', { className: 'sb-path-head' },
+						h('span', { className: 'sb-path-icon' }, Icon.spark(15)),
+						h('span', { className: 'sb-path-title' }, t('start.path.idea.title')),
+						h('span', { className: 'sb-badge' }, t('start.recommended'))),
+					h('div', { className: 'sb-path-desc' }, t('start.path.idea.desc'))),
+				h('button', {
+					type: 'button',
+					className: `sb-path${mode === 'product' ? ' sb-path-selected' : ''}`,
+					onClick: () => { setMode('product'); setError(''); setStep(2); }
+				},
+					h('div', { className: 'sb-path-head' },
+						h('span', { className: 'sb-path-icon' }, Icon.search(15)),
+						h('span', { className: 'sb-path-title' }, t('start.path.product.title'))),
+					h('div', { className: 'sb-path-desc' }, t('start.path.product.desc'))),
+				h('button', {
+					type: 'button',
+					className: 'sb-path sb-path-repo',
+					onClick: onImportRepo
+				},
+					h('div', { className: 'sb-path-head' },
+						h('span', { className: 'sb-path-icon' }, Icon.folder(15)),
+						h('span', { className: 'sb-path-title' }, t('start.path.repo.title'))),
+					h('div', { className: 'sb-path-desc' }, t('start.path.repo.desc')),
+					h('span', { className: 'sb-path-cta' }, Icon.right(11))));
+
+			const ideaFields = h(React.Fragment, null,
+				h(Field, { label: t('start.idea'), required: true },
+					h('textarea', {
+						className: 'sb-textarea',
+						rows: 3,
+						value: idea,
+						autoFocus: true,
+						placeholder: t('start.ideaPlaceholder'),
+						onChange: (event) => setIdea(event.target.value)
+					})),
+				h('div', { className: 'sb-grid-2' },
+					h(Field, { label: t('start.audience') },
+						h('input', { className: 'sb-input', value: audience, placeholder: t('start.audiencePlaceholder'), onChange: (event) => setAudience(event.target.value) })),
+					h(Field, { label: t('start.scope') },
+						h('input', { className: 'sb-input', value: scope, placeholder: t('start.scopePlaceholder'), onChange: (event) => setScope(event.target.value) }))),
+				h('div', { className: 'sb-field' },
+					h('span', { className: 'sb-field-label' }, t('start.timebox')),
+					h('div', { className: 'sb-grid-2' },
+						h('label', { className: 'sb-date-field' },
+							h('span', null, t('start.startDate')),
+							h('input', { className: 'sb-input', type: 'date', value: startDate, onChange: (event) => setStartDate(event.target.value) })),
+						h('label', { className: 'sb-date-field' },
+							h('span', null, t('start.endDate')),
+							h('input', { className: 'sb-input', type: 'date', value: endDate, onChange: (event) => setEndDate(event.target.value) })))));
+
+			const productFields = h(React.Fragment, null,
+				h('div', { className: 'sb-grid-2' },
+					h(Field, { label: t('start.url') },
+						h('input', { className: 'sb-input', value: url, autoFocus: true, placeholder: 'https://example.com', onChange: (event) => setUrl(event.target.value) })),
+					h(Field, { label: t('start.focus') },
+						h('input', { className: 'sb-input', value: focus, placeholder: t('import.focusPlaceholder'), onChange: (event) => setFocus(event.target.value) }))));
+
+			const details = step === 1
+				? pathCards
+				: step === 2
+					? h('div', { className: 'sb-form' },
+						h('div', { className: 'sb-wiz-tabs' },
+							h(Button, { size: 'sm', variant: mode === 'idea' ? 'primary' : undefined, onClick: () => setMode('idea') }, t('start.modeIdea')),
+							h(Button, { size: 'sm', variant: mode === 'product' ? 'primary' : undefined, onClick: () => setMode('product') }, t('start.modeProduct'))),
+						existingProduct === undefined
+							? undefined
+							: h('div', { className: 'sb-wiz-banner' }, Icon.spark(11), h('span', null, t('start.existing', { name: existingProduct.name }))),
+						h('div', { className: 'sb-grid-2' },
+							h(Field, { label: t('start.productName'), required: true },
+								h('input', { className: 'sb-input', value: product, autoFocus: true, placeholder: t('start.productNamePlaceholder'), onChange: (event) => setProduct(event.target.value) })),
+							h(Field, { label: t('start.projectName'), hint: t('start.projectNameHint') },
+								h('input', { className: 'sb-input', value: projectName, placeholder: projectPlaceholder, onChange: (event) => setProjectName(event.target.value) }))),
+						mode === 'idea' ? ideaFields : productFields,
+						h('div', { style: { maxWidth: 220 } },
+							h(Field, { label: t('start.language') },
+								h('select', { className: 'sb-input', value: language, onChange: (event) => setLanguage(event.target.value) },
+									h('option', { value: 'zh' }, t('import.language.zh')),
+									h('option', { value: 'en' }, t('import.language.en'))))))
+					: h('div', { className: 'sb-form' },
+						h('div', { className: 'sb-wiz-handoff' },
+							h('div', { className: 'sb-wiz-do' },
+								h('div', { className: 'sb-wiz-do-title' }, Icon.spark(11), t('start.aiDoes')),
+								h('div', { className: 'sb-wiz-do-body' }, t('start.aiList'))),
+							h('div', { className: 'sb-wiz-do' },
+								h('div', { className: 'sb-wiz-do-title' }, Icon.check(10), t('start.youDo')),
+								h('div', { className: 'sb-wiz-do-body' }, t('start.youList')))),
+						h(Field, { label: t('start.prompt') },
+							h('textarea', {
+								className: 'sb-textarea sb-import-prompt sb-wiz-prompt',
+								rows: 12,
+								value: prompt,
+								placeholder: composing === true ? t('start.composing') : t('start.needPrompt'),
+								onChange: (event) => setPrompt(event.target.value)
+							})),
+						h('p', { className: 'sb-wiz-note' }, t('start.handoffNote')));
+
+			const footer = step === 1
+				? h(React.Fragment, null,
+					h(Button, { variant: 'ghost', onClick: onManual }, t('start.manual')),
+					h(Button, { onClick: onClose }, t('common.cancel')))
+				: step === 2
+					? h(React.Fragment, null,
+						h(Button, { onClick: onClose }, t('common.cancel')),
+						h(Button, { onClick: () => setStep(1) }, t('start.back')),
+						h(Button, { variant: 'primary', icon: Icon.right(11), onClick: next }, t('start.next')))
+					: h(React.Fragment, null,
+						h(Button, { onClick: () => setStep(2), disabled: starting === true }, t('start.back')),
+						h(Button, { onClick: () => { void copyPrompt(); }, disabled: prompt === '' || composing === true }, t('start.copy')),
+						h(Button, {
+							variant: 'primary',
+							icon: Icon.spark(12),
+							onClick: () => { void start(); },
+							disabled: prompt.trim() === '' || composing === true || starting === true
+						}, starting === true ? t('start.starting') : t('start.create')));
+
+			return h(Modal, {
+				title: t('start.title'),
+				subtitle: t('start.subtitle'),
+				onClose: starting === true ? () => undefined : onClose,
+				wide: true,
+				footer
+			},
+				h('div', { className: 'sb-wiz' },
+					h('div', { className: 'sb-wiz-steps' }, stepHead),
+					details,
+					error === '' ? undefined : h('div', { className: 'sb-field-error' }, error)));
+		}
+
+		/* ------------------------------------------------------------------ */
 		/* App                                                                */
 		/* ------------------------------------------------------------------ */
 
@@ -3772,8 +4410,19 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 			const saveProduct = useCallback(async (fields) => {
 				if (dialog?.type !== 'product') return;
 				try {
-					if (dialog.product !== undefined) await command('update_product', { id: dialog.product.id, ...fields });
-					else await command('create_product', fields);
+					if (dialog.product !== undefined) {
+						await command('update_product', { id: dialog.product.id, ...fields });
+					} else {
+						const value = await command('create_product', fields);
+						// The launchpad's manual path asks for the project right after
+						// the product so a human-only start still ends with a usable
+						// product → project skeleton instead of a dead end.
+						if (dialog.chainProject === true && value?.product !== undefined) {
+							setDialog({ type: 'project', defaultProductId: value.product.id });
+							notify(t('toast.saved'));
+							return;
+						}
+					}
 					setDialog(null);
 					notify(t('toast.saved'));
 				} catch {
@@ -3937,6 +4586,71 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 				setEditor({ mode: 'new', projectId: context.project.id, boardId: context.board?.id });
 			}, [context, notify, t]);
 
+			const openQuickstart = useCallback((preset) => {
+				setDialog({ type: 'quickstart', preset });
+			}, []);
+
+			/**
+			 * Create the product/project skeleton the quickstart prompt targets.
+			 * The product and project exist before the agent runs, so the panel is
+			 * immediately usable and the prompt's productName/projectName land in
+			 * this skeleton instead of creating duplicates.
+			 */
+			const launchQuickstart = useCallback(async (payload) => {
+				const name = String(payload.productName ?? '').trim();
+				if (name === '') throw new Error('product name is required');
+				const product = (snapshot?.products ?? []).find((entry) => entry.name === name)
+					?? (await command('create_product', { name, description: payload.idea ?? '' }))?.product;
+				if (product === undefined || product.id === undefined) throw new Error('product creation failed');
+				const targetProject = String(payload.projectName ?? '').trim();
+				const project = (snapshot?.projects ?? []).find((entry) => entry.productId === product.id && entry.name === targetProject)
+					?? (await command('create_project', {
+						productId: product.id,
+						name: targetProject,
+						objective: payload.idea ?? '',
+						description: payload.scope ?? '',
+						startDate: payload.startDate ?? '',
+						endDate: payload.endDate ?? ''
+					}))?.project;
+				if (project !== undefined && project.id !== undefined) {
+					setSelection({ productId: product.id, projectId: project.id, boardId: '' });
+				}
+				setTab('overview');
+				return { product, project };
+			}, [snapshot, command]);
+
+			const kickoffAction = useCallback((stepId) => {
+				if (context.product === undefined) return;
+				if (stepId === 'product') {
+					setDialog({ type: 'product', product: context.product });
+					return;
+				}
+				if (stepId === 'project') {
+					openNewProject();
+					return;
+				}
+				if (stepId === 'research' || stepId === 'journey') {
+					openQuickstart({
+						step: 2,
+						mode: 'idea',
+						product: context.product.name,
+						projectName: context.project?.name ?? '',
+						idea: context.product.description ?? '',
+						existing: true
+					});
+					return;
+				}
+				if (stepId === 'slice') {
+					openNewBoard();
+					return;
+				}
+				if (stepId === 'stories') {
+					openNewStory();
+					return;
+				}
+				if (stepId === 'review') setTab('review');
+			}, [context, openNewProject, openNewBoard, openNewStory, openQuickstart]);
+
 			if (loading === true && snapshot === null) {
 				return h('div', { className: 'sb-root' },
 					h('div', { className: 'sb-empty' },
@@ -4008,6 +4722,12 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 						h('p', { className: 'sb-subtitle' }, t('app.subtitle'))),
 					h('div', { className: 'sb-head-actions' },
 						h(Button, {
+							variant: 'primary',
+							size: 'sm',
+							icon: Icon.spark(12),
+							onClick: () => openQuickstart()
+						}, t('start.cta')),
+						h(Button, {
 							variant: 'ghost',
 							size: 'sm',
 							icon: Icon.refresh(13),
@@ -4043,6 +4763,10 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 							onNewProduct: () => setDialog({ type: 'product' }),
 							onOpenStory: openStory,
 							onNewProject: openNewProject,
+							onKickoff: kickoffAction,
+							onQuickstart: () => openQuickstart(),
+							onImportRepo: () => setDialog({ type: 'import' }),
+							onManual: () => setDialog({ type: 'product', chainProject: true }),
 							busy,
 							t
 						})) : undefined,
@@ -4134,6 +4858,17 @@ button.sb-chip:hover{border-color:var(--dsw-alias-border-l3);color:var(--dsw-ali
 					onClose: () => setDialog(null),
 					onSubmit: saveProduct,
 					busy,
+					t
+				}) : undefined,
+				dialog?.type === 'quickstart' ? h(QuickstartDialog, {
+					preset: dialog.preset,
+					products,
+					onClose: () => setDialog(null),
+					onImportRepo: () => setDialog({ type: 'import' }),
+					onManual: () => setDialog({ type: 'product', chainProject: true }),
+					onLaunch: launchQuickstart,
+					onDone: () => { void reload(true); },
+					notify,
 					t
 				}) : undefined,
 				dialog?.type === 'import' ? h(ImportProductDialog, {

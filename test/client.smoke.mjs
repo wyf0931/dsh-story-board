@@ -23,12 +23,14 @@ const requireFromSuperagent = hasSibling ? createRequire(sibling) : undefined;
 let JSDOM;
 let React;
 let ReactDOMClient;
+let Simulate;
 let skipReason;
 if (hasSibling) {
 	try {
 		JSDOM = requireFromSuperagent('jsdom').JSDOM;
 		React = requireFromSuperagent('react');
 		ReactDOMClient = requireFromSuperagent('react-dom/client');
+		Simulate = requireFromSuperagent('react-dom/test-utils').Simulate;
 	} catch (error) {
 		skipReason = `sibling React/jsdom unavailable: ${String(error)}`;
 	}
@@ -94,6 +96,7 @@ test('client panel mounts, switches tabs, and opens a story', { skip: skipReason
 
 
 	let lastCommand = null;
+	const commands = [];
 	let pickCalls = 0;
 	let startedConversation = null;
 	// The panel fills the composer through the `uiWorkspace` client service; stub
@@ -111,7 +114,27 @@ test('client panel mounts, switches tabs, and opens a story', { skip: skipReason
 		}
 		if (path.includes('api/story-board/command')) {
 			lastCommand = JSON.parse(options.body ?? '{}');
-			return new Response(JSON.stringify({ ok: true, value: { product: {} }, warnings: [] }), { headers: { 'content-type': 'application/json' } });
+			commands.push(lastCommand);
+			const value = lastCommand.action === 'create_product'
+				? { product: { id: 'prd_new', name: lastCommand.name } }
+				: lastCommand.action === 'create_project'
+					? { project: { id: 'prj_new', name: lastCommand.name } }
+					: { product: {} };
+			return new Response(JSON.stringify({ ok: true, value, warnings: [] }), { headers: { 'content-type': 'application/json' } });
+		}
+		if (path.includes('api/story-board/compose-start')) {
+			const body = JSON.parse(options.body ?? '{}');
+			const projectName = body.projectName === undefined || body.projectName === '' ? `${body.product} 产品规划` : body.projectName;
+			return new Response(JSON.stringify({
+				ok: true,
+				value: {
+					prompt: `QUICKSTART ${body.product} / ${projectName} / ${body.mode}`,
+					productName: body.product,
+					projectName,
+					outputDir: 'discovery/demo',
+					mode: body.mode
+				}
+			}), { headers: { 'content-type': 'application/json' } });
 		}
 		if (path.includes('api/story-board/pick-directory')) {
 			pickCalls += 1;
@@ -173,7 +196,7 @@ test('client panel mounts, switches tabs, and opens a story', { skip: skipReason
 
 	const text = () => document.body.textContent;
 
-	assert.match(text(), /用户故事看板/);
+	assert.match(text(), /项目管理/);
 	assert.match(text(), /概览/);
 	assert.match(text(), /US-06/);
 	assert.match(text(), /故事9/);
@@ -257,6 +280,59 @@ test('client panel mounts, switches tabs, and opens a story', { skip: skipReason
 	assert.match(startedConversation?.prompt ?? '', /探查 \/Users\/tester\/code\/demo/);
 	assert.equal(startedConversation?.workspaceId, undefined, 'opens in the current workspace');
 	assert.equal(document.querySelector('.sb-modal'), null, 'import dialog closed after run');
+
+	// Quickstart: head CTA → wizard → compose → create the skeleton and hand
+	// the prompt to a DSH conversation.
+	// jsdom 29's brand checks defeat the usual native-setter + `input` trick, so
+	// drive React's supported test entry point instead.
+	const typeInto = (element, value) => {
+		element.value = value;
+		Simulate.change(element, { target: { value } });
+	};
+	const quickstartButton = [...document.querySelectorAll('.sb-head-actions button')].find((button) => button.textContent.trim() === '快速开始');
+	assert.ok(quickstartButton, 'quickstart CTA exists in the header');
+	quickstartButton.click();
+	await new Promise((resolve) => setTimeout(resolve, 60));
+	assert.match(text(), /选择起点/);
+	assert.match(text(), /从想法开始/);
+	assert.match(text(), /剖析一个产品 \/ 竞品/);
+	assert.match(text(), /已有代码项目/);
+
+	const ideaPath = [...document.querySelectorAll('.sb-path')].find((button) => button.textContent.includes('从想法开始'));
+	assert.ok(ideaPath, 'idea path card exists');
+	ideaPath.click();
+	await new Promise((resolve) => setTimeout(resolve, 60));
+	assert.match(text(), /给 AI 一点方向/);
+	assert.match(text(), /产品名称/);
+	assert.match(text(), /项目名称/);
+
+	const productInput = document.querySelector('.sb-modal input[placeholder="例如：郊区赶高铁助手"]');
+	const ideaInput = document.querySelector('.sb-modal textarea[placeholder="例如：让第一次去大兴机场的人，也能准确判断几点出门、在哪一站下车。"]');
+	assert.ok(productInput, 'quickstart product input exists');
+	assert.ok(ideaInput, 'quickstart idea input exists');
+	typeInto(productInput, '郊区赶高铁助手');
+	typeInto(ideaInput, '让赶高铁的乘客准确判断几点出门');
+	await new Promise((resolve) => setTimeout(resolve, 30));
+
+	const wizNext = [...document.querySelectorAll('.sb-modal button')].find((button) => button.textContent.trim() === '下一步');
+	assert.ok(wizNext, 'quickstart next button exists');
+	wizNext.click();
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	assert.match(text(), /确认并启动/);
+	const wizPrompt = document.querySelector('.sb-modal textarea.sb-wiz-prompt');
+	assert.ok(wizPrompt, 'quickstart prompt textarea exists');
+	assert.match(wizPrompt.value, /QUICKSTART 郊区赶高铁助手/);
+	assert.match(wizPrompt.value, /郊区赶高铁助手 产品规划/);
+
+	const createButton = [...document.querySelectorAll('.sb-modal button')].find((button) => button.textContent.trim() === '创建并交给 AI');
+	assert.ok(createButton, 'quickstart start button exists');
+	assert.equal(createButton.disabled, false);
+	createButton.click();
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	assert.equal(commands.some((entry) => entry.action === 'create_product' && entry.name === '郊区赶高铁助手'), true, 'quickstart creates the product');
+	assert.equal(commands.some((entry) => entry.action === 'create_project' && entry.name === '郊区赶高铁助手 产品规划'), true, 'quickstart creates the project');
+	assert.match(startedConversation?.prompt ?? '', /QUICKSTART 郊区赶高铁助手/);
+	assert.equal(document.querySelector('.sb-modal'), null, 'quickstart closed after start');
 
 	// Board tab: five status columns and the demo cards.
 	const boardTab = [...document.querySelectorAll('button')].find((button) => button.textContent.trim().startsWith('看板'));

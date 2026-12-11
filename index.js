@@ -2,7 +2,7 @@
  * dsh-story-board — Host half.
  *
  * One file-backed document (products → projects → boards → stories) behind
- * three agent tools and two authenticated /api routes for the Web panel. The
+ * three agent tools and the authenticated /api routes for the Web panel. The
  * domain lives in `store.js`; this module only wires it to Cordis.
  *
  * The deliberate split, copied from the Harness user-action guidance: the UI
@@ -17,7 +17,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 
 import { PRIORITIES, REVIEW_STATUSES, STATUSES, StoryBoardStore } from './store.js';
-import { composeDiscoveryPrompt, composeProjectImportPrompt, deriveProductKey, deriveProductName } from './prompt.js';
+import { composeDiscoveryPrompt, composeProjectImportPrompt, composeStartPrompt, deriveProductKey, deriveProductName, startOutputDir, startProjectName } from './prompt.js';
 
 /** Cordis plugin id and the loader row id in cordis.patch.yml. */
 export const name = 'dsh-story-board';
@@ -722,6 +722,43 @@ export function apply(ctx) {
 					language: body.language
 				});
 				return jsonResponse({ ok: true, value: { prompt, product } });
+			} catch (error) {
+				return jsonResponse(failureOf(error));
+			}
+		});
+
+		register('/api/story-board/compose-start', async (request) => {
+			try {
+				const body = await readBody(request);
+				const product = typeof body.product === 'string' ? body.product.trim() : '';
+				if (product === '') {
+					return jsonResponse({ ok: false, error: { code: 'bad_request', message: 'product is required' } });
+				}
+				const mode = body.mode === 'product' ? 'product' : 'idea';
+				const language = body.language === 'en' ? 'en' : 'zh';
+				const idea = typeof body.idea === 'string' ? body.idea.trim() : '';
+				if (mode === 'idea' && idea === '') {
+					return jsonResponse({ ok: false, error: { code: 'bad_request', message: 'idea is required for idea mode' } });
+				}
+				const requestedProject = typeof body.projectName === 'string' ? body.projectName.trim() : '';
+				const projectName = requestedProject === '' ? startProjectName(product, language) : requestedProject.slice(0, 80);
+				const outputDir = startOutputDir(product);
+				const prompt = composeStartPrompt({
+					mode,
+					product,
+					projectName,
+					outputDir,
+					idea,
+					audience: typeof body.audience === 'string' ? body.audience.trim() : '',
+					scope: typeof body.scope === 'string' ? body.scope.trim() : '',
+					url: typeof body.url === 'string' ? body.url.trim() : '',
+					focus: typeof body.focus === 'string' ? body.focus.trim() : '',
+					startDate: typeof body.startDate === 'string' ? body.startDate.trim() : '',
+					endDate: typeof body.endDate === 'string' ? body.endDate.trim() : '',
+					existing: body.existing === true,
+					language
+				});
+				return jsonResponse({ ok: true, value: { prompt, productName: product, projectName, outputDir, mode } });
 			} catch (error) {
 				return jsonResponse(failureOf(error));
 			}

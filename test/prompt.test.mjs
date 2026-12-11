@@ -3,8 +3,11 @@ import test from 'node:test';
 
 import {
 	composeProjectImportPrompt,
+	composeStartPrompt,
 	deriveProductKey,
-	deriveProductName
+	deriveProductName,
+	startOutputDir,
+	startProjectName
 } from '../prompt.js';
 
 test('deriveProductKey and deriveProductName read a folder name from a path', () => {
@@ -51,4 +54,64 @@ test('an English prompt is produced for language en', () => {
 
 test('a blank path is rejected', () => {
 	assert.throws(() => composeProjectImportPrompt({ path: '   ' }), /path is required/);
+});
+
+test('the quickstart idea prompt pins the product, project, scope and import contract', () => {
+	const prompt = composeStartPrompt({
+		mode: 'idea',
+		product: '郊区赶高铁助手',
+		idea: '让赶高铁的乘客准确判断几点出门',
+		audience: '城郊通勤者',
+		scope: '第一版只做出发时间与换乘方案',
+		startDate: '2026-12-01',
+		endDate: '2026-12-31',
+		projectName: 'Q4 赶车场景',
+		language: 'zh'
+	});
+	assert.match(prompt, /郊区赶高铁助手/);
+	assert.match(prompt, /Q4 赶车场景/);
+	assert.match(prompt, /第一版只做出发时间与换乘方案/);
+	assert.match(prompt, /2026-12-01/);
+	assert.match(prompt, /product-research\.json/);
+	assert.match(prompt, /agile-planning\.json/);
+	assert.match(prompt, /story_board_import/);
+	assert.match(prompt, /user_provided/);
+	assert.match(prompt, /analyst_hypothesis/);
+	assert.match(prompt, /6–12/);
+	assert.match(prompt, /不要替我批量通过/);
+});
+
+test('the quickstart defaults the project name and artifact directory', () => {
+	const prompt = composeStartPrompt({ mode: 'idea', product: 'My App', idea: 'x', language: 'zh' });
+	assert.match(prompt, /My App 产品规划/);
+	assert.match(prompt, /discovery\/my-app/);
+	assert.equal(startProjectName('My App', 'en'), 'My App planning');
+	assert.match(startOutputDir('郊区助手'), /^discovery\/p[0-9a-z]{1,6}$/);
+});
+
+test('the quickstart product mode grounds claims and marks completion of existing work', () => {
+	const prompt = composeStartPrompt({
+		mode: 'product',
+		product: 'OpenCode',
+		url: 'https://opencode.ai',
+		focus: '终端工作流',
+		existing: true,
+		language: 'zh'
+	});
+	assert.match(prompt, /https:\/\/opencode\.ai/);
+	assert.match(prompt, /终端工作流/);
+	assert.match(prompt, /补齐与更新/);
+	assert.match(prompt, /不要编造引用/);
+	assert.match(prompt, /OpenCode 产品规划/);
+});
+
+test('an English quickstart prompt uses the English project suffix and hand-off', () => {
+	const prompt = composeStartPrompt({ mode: 'idea', product: 'Acme', idea: 'Help teams plan', language: 'en' });
+	assert.match(prompt, /Acme planning/);
+	assert.match(prompt, /story_board_import/);
+	assert.match(prompt, /Do not bulk-approve/);
+});
+
+test('the quickstart prompt requires a product name', () => {
+	assert.throws(() => composeStartPrompt({ idea: 'x' }), /product is required/);
 });

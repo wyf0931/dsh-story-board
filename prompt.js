@@ -54,7 +54,7 @@ export function composeProjectImportPrompt(config) {
 /** Chinese prompt body. */
 function zhPrompt({ projectPath, name, key, repoUrl, focus }) {
 	const head = [
-		'你是一名资深产品经理兼敏捷教练。下面是一个**已经存在的本地项目**，请你反向推导出它的用户故事（User Story），并直接落到「用户故事看板」上。',
+		'你是一名资深产品经理兼敏捷教练。下面是一个**已经存在的本地项目**，请你反向推导出它的用户故事（User Story），并直接落到「项目管理」上。',
 		'',
 		'项目本地路径：' + projectPath,
 		repoUrl === '' ? null : '代码仓库：' + repoUrl,
@@ -108,7 +108,7 @@ function zhPrompt({ projectPath, name, key, repoUrl, focus }) {
 		'**仅当某个端是真正独立的产品面、且它的故事较多（比如 ≥ 6 条）时**，才为它单独开一块看板：再调一次 story_board_import（productName / projectName 保持不变，boardName 改成按该端命名，如「运营端」），只把该端的故事放进这一次调用。不要为每个端都开看板，避免看板碎片化；拿不准就只用一块看板 + epic 区分。',
 		'',
 		'## 第五步：汇报',
-		'用 3 行以内告诉我：建了哪个产品 / 项目、多少条故事、有没有 WIP 提示。完成后提示我打开侧边栏「用户故事看板」查看。'
+		'用 3 行以内告诉我：建了哪个产品 / 项目、多少条故事、有没有 WIP 提示。完成后提示我打开侧边栏「项目管理」查看。'
 	];
 	return [...head, ...body].filter((line) => line !== null);
 }
@@ -170,7 +170,7 @@ function enPrompt({ projectPath, name, key, repoUrl, focus }) {
 		'**Only when a surface is a genuinely separate product face with many stories (say ≥ 6)**, give it its own board: call story_board_import again (same productName / projectName, boardName named after that surface, e.g. "Ops"), passing only that surface’s stories. Do not open a board for every surface — that fragments the board; when in doubt use one board + epics.',
 		'',
 		'## Step 5 — Report back',
-		'In 3 lines or fewer tell me: which product / project you created, how many stories, and any WIP warning. Then tell me to open the "User Story Board" panel in the sidebar.'
+		'In 3 lines or fewer tell me: which product / project you created, how many stories, and any WIP warning. Then tell me to open the "Project Management" panel in the sidebar.'
 	];
 	return [...head, ...body].filter((line) => line !== null);
 }
@@ -207,7 +207,7 @@ export function composeDiscoveryPrompt(config) {
 /** Chinese closed-loop prompt body. */
 function discoveryPromptZh({ product, url, focus, outputDir }) {
 	return [
-		'你是资深产品经理 + 敏捷教练。请对 **' + product + '** 走完一次「竞品/产品剖析 → 用户故事」的闭环，并把结果落到「用户故事看板」上接受人工评审。',
+		'你是资深产品经理 + 敏捷教练。请对 **' + product + '** 走完一次「竞品/产品剖析 → 用户故事」的闭环，并把结果落到「项目管理」上接受人工评审。',
 		'',
 		url === '' ? null : '官方入口：' + url,
 		focus === '' ? null : '本次重点关注：' + focus,
@@ -234,7 +234,7 @@ function discoveryPromptZh({ product, url, focus, outputDir }) {
 		'',
 		'## 第三步：汇报，并把人放到评审位上',
 		'用 4 行以内汇报：建了什么产品/项目、多少条研究故事与精化故事、多少个主题/史诗/发布切片、有多少条故事待评审。',
-		'然后明确告诉我：打开侧边栏「用户故事看板」→「评审」页签逐条审核（通过 / 退回 / 重置），审核通过的故事才会在 DoR 上放行进入迭代。**不要替我批量通过评审**——评审是产品经理的人工职责。'
+		'然后明确告诉我：打开侧边栏「项目管理」→「评审」页签逐条审核（通过 / 退回 / 重置），审核通过的故事才会在 DoR 上放行进入迭代。**不要替我批量通过评审**——评审是产品经理的人工职责。'
 	].filter((line) => line !== null);
 }
 
@@ -268,6 +268,260 @@ function discoveryPromptEn({ product, url, focus, outputDir }) {
 		'',
 		'## Step 3 — Report, and put the human in the reviewer’s seat',
 		'In 4 lines or fewer: what product/project you created, how many discovery vs refined stories, how many themes/epics/slices, and how many stories await review.',
-		'Then tell me to open the "User Story Board" panel → "Review" tab and approve/return each item. Only approved stories pass the Definition-of-Ready gate. **Do not bulk-approve on my behalf** — review is the product manager’s job.'
+		'Then tell me to open the "Project Management" panel → "Review" tab and approve/return each item. Only approved stories pass the Definition-of-Ready gate. **Do not bulk-approve on my behalf** — review is the product manager’s job.'
 	].filter((line) => line !== null);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Quickstart: idea → research + planning → first reviewable board            */
+/* -------------------------------------------------------------------------- */
+
+/** The product-derived workspace folder a quickstart writes its artifacts to. */
+export function startOutputDir(product) {
+	const text = String(product ?? '').trim();
+	if (text === '') throw new Error('startOutputDir: product is required');
+	const ascii = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+	if (ascii !== '') return `discovery/${ascii}`;
+	// A non-Latin name still needs a stable, collision-free folder instead of
+	// every Chinese product sharing `discovery/product`.
+	let hash = 0;
+	for (const character of text) hash = (Math.imul(hash, 31) + character.codePointAt(0)) >>> 0;
+	return `discovery/p${hash.toString(36).slice(0, 6)}`;
+}
+
+/** The default quickstart project name, shared by the route and the panel. */
+export function startProjectName(product, language) {
+	const text = String(product ?? '').trim();
+	if (text === '') throw new Error('startProjectName: product is required');
+	const suffix = language === 'en' ? 'planning' : '产品规划';
+	return `${text} ${suffix}`.slice(0, 80);
+}
+
+/**
+ * Compose the "start a product" prompt used by the overview quickstart.
+ *
+ * Two starting points share one destination: a first, reviewable plan on the
+ * board. `idea` begins from the user's own product brief (no external product
+ * to tear down), `product` begins from a real product or competitor. Both pin
+ * the product and project that the panel has already created, so the agent
+ * imports into that skeleton instead of creating duplicates.
+ *
+ * @param {object} config
+ * @param {'idea'|'product'} [config.mode]
+ * @param {string} config.product             Product name (required).
+ * @param {string} [config.projectName]       Existing project the plan lands in.
+ * @param {string} [config.idea]              One-line problem statement (idea mode).
+ * @param {string} [config.audience]          Target users (idea mode).
+ * @param {string} [config.scope]             This release's scope (idea mode).
+ * @param {string} [config.url]               Official entry point (product mode).
+ * @param {string} [config.focus]             Emphasis from the user (product mode).
+ * @param {string} [config.startDate]
+ * @param {string} [config.endDate]
+ * @param {string} [config.outputDir]         Artifact directory, workspace-relative.
+ * @param {boolean} [config.existing]         The product/project already hold content.
+ * @param {'zh'|'en'} [config.language]
+ * @returns {string} The full prompt text.
+ */
+export function composeStartPrompt(config) {
+	const product = String(config?.product ?? '').trim();
+	if (product === '') throw new Error('composeStartPrompt: product is required');
+	const language = config?.language === 'en' ? 'en' : 'zh';
+	const mode = config?.mode === 'product' ? 'product' : 'idea';
+	const projectName = String(config?.projectName ?? '').trim() || startProjectName(product, language);
+	const outputDir = String(config?.outputDir ?? '').trim() || startOutputDir(product);
+	const shared = {
+		product,
+		projectName,
+		outputDir,
+		idea: String(config?.idea ?? '').trim(),
+		audience: String(config?.audience ?? '').trim(),
+		scope: String(config?.scope ?? '').trim(),
+		url: String(config?.url ?? '').trim(),
+		focus: String(config?.focus ?? '').trim(),
+		startDate: String(config?.startDate ?? '').trim(),
+		endDate: String(config?.endDate ?? '').trim(),
+		existing: config?.existing === true
+	};
+	const lines = language === 'zh'
+		? (mode === 'product' ? startProductPromptZh(shared) : startIdeaPromptZh(shared))
+		: (mode === 'product' ? startProductPromptEn(shared) : startIdeaPromptEn(shared));
+	return lines.join('\n');
+}
+
+/** Shared Chinese import + hand-off sections, so both modes end identically. */
+function startHandoffZh({ product, projectName, outputDir }) {
+	return [
+		'',
+		'## 第二步：导入看板（必须调用工具，不要只在对话里复述）',
+		'产品与项目已经在面板里建好，先 `story_board_query {view:"products"}` 确认，然后：',
+		'1. `story_board_import { artifactPath: "' + outputDir + '/product-research.json", productName: "' + product + '" }`',
+		'   → 产品研究、personas、能力组、来源、初始故事（discovery 阶段，留在「产品发现」与产品待办池）。',
+		'2. `story_board_import { artifactPath: "' + outputDir + '/agile-planning.json", productName: "' + product + '", projectName: "' + projectName + '" }`',
+		'   → Impact Map、旅程、故事地图、主题、史诗、精化故事；每条 release slice 会自动变成一块发布看板。',
+		'3. 不要新建重复的产品 / 项目；重复导入是幂等的，已有故事会被更新而不是复制。',
+		'',
+		'## 第三步：汇报并交棒',
+		'- 用 4 行以内汇报：产品 / 项目、研究数量、故事 / 史诗 / 切片数量、有多少条待评审。',
+		'- 列出你最不确定的 3 个假设，并且只问我 1 个需要拍板的问题。',
+		'- 最后告诉我：打开侧边栏「项目管理」→「评审」逐条通过 / 退回。**不要替我批量通过**——评审是产品经理的人工职责。'
+	];
+}
+
+/** Shared English import + hand-off sections. */
+function startHandoffEn({ product, projectName, outputDir }) {
+	return [
+		'',
+		'## Step 2 — Import onto the board (call the tool, do not just print)',
+		'The product and project already exist in the panel. Confirm with `story_board_query {view:"products"}`, then:',
+		'1. `story_board_import { artifactPath: "' + outputDir + '/product-research.json", productName: "' + product + '" }`',
+		'2. `story_board_import { artifactPath: "' + outputDir + '/agile-planning.json", productName: "' + product + '", projectName: "' + projectName + '" }`',
+		'   → each release slice becomes a release board. Do not create duplicate products or projects; re-importing is idempotent.',
+		'',
+		'## Step 3 — Report and hand back',
+		'- In 4 lines or fewer: product/project, research counts, stories/epics/slices, and how many await review.',
+		'- List your 3 riskiest assumptions and ask me exactly 1 decision question.',
+		'- Tell me to open "项目管理" → "评审" and approve or return each item. **Do not bulk-approve on my behalf.**'
+	];
+}
+
+/** Chinese product brief block shared by both starters. */
+function startBriefZh({ idea, audience, scope, url, focus, startDate, endDate, existing }) {
+	const timebox = startDate === '' && endDate === ''
+		? null
+		: '时间盒：' + (startDate === '' ? '未定' : startDate) + ' → ' + (endDate === '' ? '未定' : endDate);
+	return [
+		idea === '' ? null : '一句话：' + idea,
+		audience === '' ? null : '目标用户：' + audience,
+		scope === '' ? null : '本期范围：' + scope,
+		timebox,
+		url === '' ? null : '官方入口：' + url,
+		focus === '' ? null : '本次重点关注：' + focus,
+		existing ? '看板里已经有这个产品 / 项目的内容：这次是**补齐与更新**，沿用已有 id，不要新建重复的产品 / 项目。' : null
+	].filter((line) => line !== null);
+}
+
+/** English product brief block. */
+function startBriefEn({ idea, audience, scope, url, focus, startDate, endDate, existing }) {
+	const timebox = startDate === '' && endDate === ''
+		? null
+		: 'Timebox: ' + (startDate === '' ? 'open' : startDate) + ' → ' + (endDate === '' ? 'open' : endDate);
+	return [
+		idea === '' ? null : 'One-liner: ' + idea,
+		audience === '' ? null : 'Target users: ' + audience,
+		scope === '' ? null : 'Scope for this release: ' + scope,
+		timebox,
+		url === '' ? null : 'Official entry point: ' + url,
+		focus === '' ? null : 'Focus for this pass: ' + focus,
+		existing ? 'The product/project already contains work: this pass **completes and updates** it; reuse existing ids and do not create duplicates.' : null
+	].filter((line) => line !== null);
+}
+
+/** Chinese idea → plan prompt. */
+function startIdeaPromptZh(config) {
+	const { product, projectName, outputDir } = config;
+	const brief = startBriefZh(config);
+	return [
+		'你是资深产品经理 + 敏捷教练，也是我的 AI PM。我们要把「' + product + '」从零做成第一版**可评审、可交付**的计划。',
+		'',
+		'## 产品简报（来自我的口述）',
+		...brief,
+		'- 产品 / 项目：' + product + ' / ' + projectName + '（已在面板中建好）',
+		'- 产物目录：' + outputDir + '（相对当前工作区；先创建目录）',
+		'',
+		'规则：简报内容属于 user_provided；你的推断一律标注 analyst_hypothesis；拿不准的写成 assumptions / openQuestions。**没有外部来源时不要编造来源或引用。**',
+		'',
+		'## 第一步：产品发现（先方法，后结论）',
+		'- 如果当前会话有 `product-discovery-toolkit` skill，**先加载它**，严格遵循它的 Discover → Map → Refine 流程与 JSON 契约；没有就按下面的等价清单执行，不要自由发挥。',
+		'- 在 ' + outputDir + ' 下写出两个文件（写完用 skill 自带的校验脚本校验）：',
+		'  1. product-research.json —— document_type = product_feature_jtbd_user_story_analysis：产品定位、personas（不超过 3 个，标注假设）、能力组（3–6 个）及各组 JTBD、初始用户故事 US-001…、来源 SRC-xx（无外部来源时用 user_provided）。',
+		'  2. agile-planning.json —— document_type = agile_product_planning：Impact Map（目标 → 影响 → 交付物）、用户旅程（含阶段）、故事地图（backbone + release slices + walking skeleton）、themes、epics、精化故事 AS-001…（3C + INVEST + Given/When/Then + origin_story_ids）。',
+		'- 硬性要求：',
+		'  - 范围纪律：只做「本期范围」内的能力；范围外的写进 exclusions，不要偷偷扩展。',
+		'  - 第一版只保留能端到端证明价值的 6–12 条精化故事；其余放进后续 release slice。',
+		'  - 不编造优先级、故事点、排期或团队承诺；宁可留空，也不要编。',
+		'  - ID 稳定可追溯：AS-xxx 用 origin_story_ids 回指 US-xxx。',
+		...startHandoffZh(config)
+	];
+}
+
+/** English idea → plan prompt. */
+function startIdeaPromptEn(config) {
+	const { product, projectName, outputDir } = config;
+	const brief = startBriefEn(config);
+	return [
+		'You are a senior product manager and agile coach — my AI PM. Turn **' + product + '** from an idea into a first **reviewable, buildable** plan.',
+		'',
+		'## Product brief (from me)',
+		...brief,
+		'- Product / project: ' + product + ' / ' + projectName + ' (already created in the panel)',
+		'- Artifact directory: ' + outputDir + ' (workspace-relative; create it first)',
+		'',
+		'Rules: the brief is user_provided; label every inference analyst_hypothesis; record doubt as assumptions/openQuestions. **Never invent external sources or citations.**',
+		'',
+		'## Step 1 — Product discovery (method first)',
+		'- If this session has the `product-discovery-toolkit` skill, **load it** and follow Discover → Map → Refine and its JSON contracts exactly. Otherwise use the checklist below.',
+		'- Write both files under ' + outputDir + ' and run the skill’s validators:',
+		'  1. product-research.json — document_type = product_feature_jtbd_user_story_analysis: positioning, personas (max 3, assumptions labelled), 3–6 capability groups with JTBD, initial stories US-001…, sources SRC-xx (user_provided when there is no external source).',
+		'  2. agile-planning.json — document_type = agile_product_planning: impact map (goal → impacts → deliverables), journeys with stages, story map (backbone + release slices + walking skeleton), themes, epics, refined stories AS-001… (3C, INVEST, Given/When/Then, origin_story_ids).',
+		'- Hard requirements:',
+		'  - Scope discipline: only capabilities inside the stated scope; list exclusions instead of quietly expanding.',
+		'  - The first release keeps only 6–12 refined stories that prove the value end to end; later work goes into later release slices.',
+		'  - Never invent priority, story points, schedules or team commitments — leave them empty.',
+		'  - Stable traceable IDs: AS-xxx points back to US-xxx via origin_story_ids.',
+		...startHandoffEn(config)
+	];
+}
+
+/** Chinese product/competitor → plan prompt. */
+function startProductPromptZh(config) {
+	const { product, projectName, outputDir } = config;
+	const brief = startBriefZh(config);
+	return [
+		'你是资深产品经理 + 敏捷教练，也是我的 AI PM。请对 **' + product + '** 走完一次「产品剖析 → 用户故事 → 首版规划」的闭环，并把结果落到「项目管理」上接受人工评审。',
+		'',
+		'## 剖析对象',
+		...brief,
+		'- 产品 / 项目：' + product + ' / ' + projectName + '（已在面板中建好）',
+		'- 产物目录：' + outputDir + '（相对当前工作区；先创建目录）',
+		'',
+		'规则：能力主张尽量有官方来源（SRC-xx）；拿不到来源的判断标注 analyst_hypothesis，**不要编造引用**。',
+		'',
+		'## 第一步：产品发现（事实先于解释）',
+		'- 如果当前会话有 `product-discovery-toolkit` skill，**先加载它**，严格遵循 Discover → Map → Refine 与 JSON 契约；没有就按下面的等价清单执行。',
+		'- 在 ' + outputDir + ' 下写出两个文件（写完用 skill 自带的校验脚本校验）：',
+		'  1. product-research.json —— document_type = product_feature_jtbd_user_story_analysis：产品事实与版本、personas（不超过 3 个）、能力组（3–6 个）及各组 JTBD、初始用户故事 US-001…、来源 SRC-xx。',
+		'  2. agile-planning.json —— document_type = agile_product_planning：Impact Map、用户旅程（含阶段）、故事地图（backbone + release slices + walking skeleton）、themes、epics、精化故事 AS-001…（3C + INVEST + Given/When/Then + origin_story_ids）。',
+		'- 硬性要求：',
+		'  - 偏推断的能力必须能找到来源；没有来源就降级为 analyst_hypothesis。',
+		'  - 第一版只保留能端到端证明价值的 6–12 条精化故事；其余放进后续 release slice。',
+		'  - 不要编造优先级、故事点、排期或团队承诺。',
+		...startHandoffZh(config)
+	];
+}
+
+/** English product/competitor → plan prompt. */
+function startProductPromptEn(config) {
+	const { product, projectName, outputDir } = config;
+	const brief = startBriefEn(config);
+	return [
+		'You are a senior product manager and agile coach — my AI PM. Run one closed loop of **product/competitor teardown → user stories → first plan** for **' + product + '**, landing the result on the board for human review.',
+		'',
+		'## Subject',
+		...brief,
+		'- Product / project: ' + product + ' / ' + projectName + ' (already created in the panel)',
+		'- Artifact directory: ' + outputDir + ' (workspace-relative; create it first)',
+		'',
+		'Rules: ground capability claims in official sources (SRC-xx); label anything without a source as analyst_hypothesis. **Never invent citations.**',
+		'',
+		'## Step 1 — Product discovery (evidence before interpretation)',
+		'- If this session has the `product-discovery-toolkit` skill, **load it** and follow Discover → Map → Refine and its JSON contracts exactly.',
+		'- Write both files under ' + outputDir + ' and run the skill’s validators:',
+		'  1. product-research.json — document_type = product_feature_jtbd_user_story_analysis: product facts and version, personas (max 3), 3–6 capability groups with JTBD, initial stories US-001…, sources SRC-xx.',
+		'  2. agile-planning.json — document_type = agile_product_planning: impact map, journeys with stages, story map (backbone + release slices + walking skeleton), themes, epics, refined stories AS-001… (3C, INVEST, Given/When/Then, origin_story_ids).',
+		'- Hard requirements:',
+		'  - Every inferred capability needs a source; without one it becomes analyst_hypothesis.',
+		'  - The first release keeps only 6–12 refined stories that prove the value end to end.',
+		'  - Never invent priority, story points, schedules or team commitments.',
+		...startHandoffEn(config)
+	];
 }
