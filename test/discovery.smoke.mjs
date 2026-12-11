@@ -144,7 +144,7 @@ test('research, planning, story map, review and the artifact dialog render', { s
 	assert.ok(planTab, 'plan tab exists');
 	planTab.click();
 	await new Promise((resolve) => setTimeout(resolve, 60));
-	assert.match(text(), /产品规划/);
+	assert.match(text(), /Acme/);
 	assert.match(text(), /IMP-01/);
 	assert.match(text(), /DEL-01/);
 	assert.match(text(), /TH-01/);

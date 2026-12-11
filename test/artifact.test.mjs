@@ -111,7 +111,7 @@ test('research import creates the product, research and discovery stories once',
 	const first = mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE }, { clock: clockOf });
 	assert.equal(first.ok, true);
 	assert.equal(first.value.product.name, 'Acme');
-	assert.equal(first.value.project.name, '产品发现');
+	assert.equal(first.value.project.name, 'Acme');
 	assert.deepEqual(first.value.created, { personas: 1, features: 1, insights: 1, sources: 1, stories: 1, updated: 0 });
 	assert.equal(state.personas[0].ref, 'P-01');
 	assert.equal(state.features[0].jtbd.iWantTo, '我想按比例放量，');
@@ -202,16 +202,49 @@ test('createBoards:false keeps slice stories in the backlog', () => {
 	}
 });
 
-test('both artifacts link: discovery US-001 is the origin of delivery AS-001', () => {
+test('both artifacts land in one project and link discovery US-001 to delivery AS-001', () => {
 	const state = emptyState();
 	mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE }, { clock: clockOf });
 	mutate(state, 'import_artifact', { document: PLANNING_FIXTURE }, { clock: clockOf });
-	assert.equal(state.projects.length, 2);
+	// One product gets one default project; the planning import reuses the
+	// project the research import created instead of adding a second one.
+	assert.equal(state.projects.length, 1);
 	const discovery = state.stories.find((entry) => entry.ref === 'US-001');
 	const delivery = state.stories.find((entry) => entry.ref === 'AS-001');
-	assert.equal(discovery.projectId !== delivery.projectId, true);
+	assert.equal(discovery.projectId, delivery.projectId);
 	assert.deepEqual(delivery.originRefs, ['US-001']);
 	assert.equal(delivery.featureRefs[0], 'F-01');
+});
+
+test('an artifact import reuses the product project instead of creating a second one', () => {
+	const state = emptyState();
+	const product = mutate(state, 'create_product', { name: 'sellersprite' }, { clock: clockOf }).value.product;
+	// Deliberately not named after the product: the fallback must reuse it anyway.
+	const project = mutate(state, 'create_project', { productId: product.id, name: '第一期' }, { clock: clockOf }).value.project;
+	const result = mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE, productName: 'sellersprite' }, { clock: clockOf });
+	assert.equal(result.ok, true);
+	assert.equal(result.value.project.id, project.id);
+	assert.equal(state.projects.length, 1);
+	assert.equal(state.stories.length, 1);
+	assert.equal(state.stories[0].projectId, project.id);
+});
+
+test('re-importing research into another project moves discovery stories instead of duplicating', () => {
+	const state = emptyState();
+	mutate(state, 'import_artifact', { document: RESEARCH_FIXTURE, productName: 'Acme' }, { clock: clockOf });
+	const first = state.stories.find((entry) => entry.ref === 'US-001');
+	const project = mutate(state, 'create_project', { productId: state.products[0].id, name: 'Acme 规划' }, { clock: clockOf }).value.project;
+	const result = mutate(state, 'import_artifact', {
+		document: RESEARCH_FIXTURE,
+		productName: 'Acme',
+		projectName: 'Acme 规划'
+	}, { clock: clockOf });
+	assert.equal(result.value.created.stories, 0);
+	assert.equal(state.projects.length, 2);
+	const moved = state.stories.filter((entry) => entry.ref === 'US-001');
+	assert.equal(moved.length, 1);
+	assert.equal(moved[0].id, first.id);
+	assert.equal(moved[0].projectId, project.id);
 });
 
 /* ------------------------------------------------------------------ */
@@ -281,7 +314,7 @@ test('query exposes research, planning, story map and the review queue', async (
 		assert.equal(research.stats.features, 1);
 
 		const planning = await store.query('planning', {});
-		assert.equal(planning.project.name, '产品规划');
+		assert.equal(planning.project.name, 'Acme');
 		assert.equal(planning.epics[0].stories.length, 2);
 		assert.equal(planning.themes[0].epics[0], 'EP-01');
 		assert.equal(planning.impactMap.deliverables[0].storyRefs[0], 'AS-001');

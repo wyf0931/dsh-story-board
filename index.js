@@ -156,7 +156,7 @@ const IMPORT_DESCRIPTION = `Import a whole document into the model in one call. 
    - artifactPath: path to product-research.json or agile-planning.json.
    - artifact: the already-parsed JSON object.
    Auto-detected by document_type. product-research.json fills personas, sources, features, insights, product JTBD and the initial discovery stories (US-001…). agile-planning.json fills the impact map, journeys, story maps, release slices, themes, epics and the refined delivery stories (AS-001… with INVEST, conversation, Given/When/Then criteria and origin refs).
-   Options: productId|productName, repoUrl, localPath, description, color (product), projectId|projectName (defaults "产品发现" for research, "产品规划" for planning), createBoards (default true — every release slice becomes a release board and its stories are committed to it; pass false to keep everything in the backlog).
+   Options: productId|productName, repoUrl, localPath, description, color (product), projectId|projectName, createBoards (default true — every release slice becomes a release board and its stories are committed to it; pass false to keep everything in the backlog).\n   Project default: a named project is reused by name and created when missing; when you name none, the artifact lands in the project the product already has (its first project when it has several — pass projectName to choose). A product gets ONE default project (named after the product) instead of one per artifact — pass the same projectName for product-research.json and agile-planning.json. Re-importing research into a different project moves its discovery stories (matched by ref/key/title) instead of duplicating them.
    Idempotent: re-import refreshes artifact-owned fields and never resets status, board or review decisions.
 
 2. Structured stories:
@@ -171,7 +171,7 @@ const IMPORT_DESCRIPTION = `Import a whole document into the model in one call. 
    Product metadata (repoUrl, localPath, description, color) is applied when the product is created or backfilled; on an existing product only empty fields are filled.
 
 Behavior:
-- Idempotent: an existing story in the same project with the same ref, key or title is updated, not duplicated. Re-import after refining a document is safe.
+- Idempotent: an existing story with the same ref, key or title is updated, not duplicated. Discovery stories are matched across the product's projects, so correcting the target project moves them instead of cloning them.
 - defaultStatus applies to new document-import stories; it defaults to "todo" when a board is targeted and "backlog" otherwise.
 - Returns created/updated counts per collection, the resolved product/project/board, the story list, the review backlog, and WIP warnings.
 
@@ -354,7 +354,7 @@ const IMPORT_PARAMETERS = {
 		color: { type: 'string', enum: ['blue', 'green', 'amber', 'red', 'slate'], description: 'Color for the created product.' },
 		projectId: { type: 'string' },
 		projectKey: { type: 'string' },
-		projectName: { type: 'string', description: 'Creates the project under the resolved product when it does not exist.' },
+		projectName: { type: 'string', description: 'Target project for both artifact imports. A named project is reused by name and created when missing; when omitted, the import lands in the product\'s existing project (its first project when there are several; one named after the product when there is none).' },
 		boardId: { type: 'string' },
 		boardName: { type: 'string', description: 'Finds or creates this board in the project.' },
 		boardGoal: { type: 'string' },

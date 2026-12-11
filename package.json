@@ -1,6 +1,6 @@
 {
   "name": "dsh-story-board",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "Product-discovery to delivery for DeepSeek Harness: research artifacts (JTBD, personas, capabilities) and agile planning artifacts (impact map, journeys, story map, release slices, epics, themes) imported into a reviewable story board.",
   "keywords": [

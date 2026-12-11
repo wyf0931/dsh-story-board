@@ -25,7 +25,7 @@ description: >
 
 ## 快速开始（从 0 到一份可评审的计划）
 
-面板概览顶部有「快速开始」：选起点（想法 / 竞品 / 已有代码库）→ 填产品名、一句话定位、目标用户、本期范围、时间盒 → 检查并编辑提示词 → 「创建并交给 AI」。插件会先建好产品与 `<产品名> 产品规划` 项目，再把提示词填进 DSH 会话的输入框。
+面板概览顶部有「快速开始」：选起点（想法 / 竞品 / 已有代码库）→ 填产品名、一句话定位、目标用户、本期范围、时间盒 → 检查并编辑提示词 → 「创建并交给 AI」。插件会先建好产品与 `<产品名> 产品规划` 项目（可在向导里改名），再把提示词填进 DSH 会话的输入框；提示词里**两份产物都 pin 住这个项目**，不会再长出第二个项目。
 
 用户说「帮我开始一个新项目 / 从零做一个产品」时，**先引导他走这个入口**（侧边栏「项目管理」→「快速开始」），而不是让他在对话里手写一大段背景。若用户已经在对话里给了产品想法，你可以直接按这个流程执行，但导入时用已存在的 `productName` / `projectName`，不要另建重复的产品或项目。
 
@@ -129,12 +129,14 @@ Product ─ 产品级 JTBD                     Project ─ planning{objective,sc
 **模式 A：产物（最常用）**
 
 ```json
-{"artifactPath":"discovery/opencode/product-research.json","productName":"OpenCode","projectName":"OpenCode 发现"}
-{"artifactPath":"discovery/opencode/agile-planning.json","projectName":"OpenCode 规划"}
+{"artifactPath":"discovery/opencode/product-research.json","productName":"OpenCode","projectName":"OpenCode 产品规划"}
+{"artifactPath":"discovery/opencode/agile-planning.json","productName":"OpenCode","projectName":"OpenCode 产品规划"}
 ```
 
 - 类型按 `document_type` 自动识别，不需要你告诉它这是哪一份。
-- **幂等**：重复导入按 ref/key/title 更新，不重复创建。
+- **一个产品默认一个项目**：两份产物传**同一个 `projectName`**。不传时工具会落进该产品已有的项目；只有产品还没有项目时才创建一个以产品名命名的项目（如 `sellersprite`），不会再建「产品发现」。显式传入不存在的名字才会新建。
+- 已有产品先 `query {view:"projects"}`；它已经有一个项目就用那个名字，不要用「X 发现 / X 规划」各建一个。
+- **幂等**：重复导入按 ref/key/title 更新，不重复创建。研究产物改投另一个项目时，discovery 故事会**按 ref 移动**到新项目，而不是复制一份。
 - **不覆盖团队进度**：重导不会重置状态、看板归属、评审决定、负责人、故事点。
 - `createBoards:false` 可让发布切片只留在待办池（不建发布看板）。
 
@@ -148,9 +150,9 @@ Product ─ 产品级 JTBD                     Project ─ planning{objective,sc
 
 ### A. 用户给两份产物 JSON，要落到看板
 
-1. `query {view:"products"}` 看产品是否已存在，避免重复建产品。
-2. `import {artifactPath:"…/product-research.json", productName:"X", projectName:"X 发现"}`。
-3. `import {artifactPath:"…/agile-planning.json", projectName:"X 规划"}`（产品名会按产物里的 `product.name` 匹配；不一致时显式传 `productName`）。
+1. `query {view:"products"}` 看产品是否已存在；已存在再 `query {view:"projects"}` 看它是否已有项目。
+2. `import {artifactPath:"…/product-research.json", productName:"X", projectName:"X"}`（已有项目就用已有项目名，没有就定一个名字，两份产物共用）。
+3. `import {artifactPath:"…/agile-planning.json", productName:"X", projectName:"X"}`（同一个项目名；产品名不一致时显式传 `productName`）。
 4. 看返回的 `created` 与 `pendingReview`，3–4 行汇报：建了什么产品/项目、多少研究故事与精化故事、多少主题/史诗/发布切片、多少条待评审。
 5. 提示用户打开侧边栏 →「评审」页签逐条审核。**不要替用户批量通过评审。**
 

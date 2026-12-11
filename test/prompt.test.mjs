@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+	composeDiscoveryPrompt,
 	composeProjectImportPrompt,
 	composeStartPrompt,
 	deriveProductKey,
@@ -73,7 +74,8 @@ test('the quickstart idea prompt pins the product, project, scope and import con
 	assert.match(prompt, /第一版只做出发时间与换乘方案/);
 	assert.match(prompt, /2026-12-01/);
 	assert.match(prompt, /product-research\.json/);
-	assert.match(prompt, /agile-planning\.json/);
+	assert.match(prompt, /product-research\.json", productName: "郊区赶高铁助手", projectName: "Q4 赶车场景"/);
+	assert.match(prompt, /agile-planning\.json", productName: "郊区赶高铁助手", projectName: "Q4 赶车场景"/);
 	assert.match(prompt, /story_board_import/);
 	assert.match(prompt, /user_provided/);
 	assert.match(prompt, /analyst_hypothesis/);
@@ -110,6 +112,16 @@ test('an English quickstart prompt uses the English project suffix and hand-off'
 	assert.match(prompt, /Acme planning/);
 	assert.match(prompt, /story_board_import/);
 	assert.match(prompt, /Do not bulk-approve/);
+});
+
+test('the discovery prompt asks for one project and lets the default reuse it', () => {
+	const zh = composeDiscoveryPrompt({ product: 'OpenCode' });
+	assert.match(zh, /两份产物都落在同一个项目/);
+	assert.match(zh, /product-research\.json", productName: "OpenCode" \}/);
+	assert.doesNotMatch(zh, /projectName: "OpenCode 产品规划"/);
+	const en = composeDiscoveryPrompt({ product: 'OpenCode', language: 'en' });
+	assert.match(en, /both artifacts land in ONE project/i);
+	assert.match(en, /product-research\.json", productName: "OpenCode" \}/);
 });
 
 test('the quickstart prompt requires a product name', () => {

@@ -2245,6 +2245,15 @@ function resolveArtifactProject(state, product, options, defaultName, at) {
 	const name = options.projectName !== '' ? options.projectName : defaultName;
 	const existing = state.projects.find((entry) => entry.productId === product.id && entry.name === name);
 	if (existing !== undefined) return existing;
+	// One product, one default project. When the caller names a project, honour
+	// it (creating it if missing). When the caller names none, land the artifact
+	// in the project the product already has instead of quietly growing a
+	// second one — research + planning used to create "产品发现" + "产品规划"
+	// for the same product and it read as a bug.
+	if (options.projectName === '') {
+		const owned = state.projects.filter((entry) => entry.productId === product.id);
+		if (owned.length > 0) return owned[0];
+	}
 	const project = {
 		id: newId('prj'),
 		productId: product.id,
@@ -2378,12 +2387,12 @@ function applyResearchPlan(state, plan, options, at) {
 		}
 	}
 
-	// Initial user stories need a project to live in; the research artifact has
-	// no project concept, so they land in a dedicated "发现" project and stay in
-	// the product backlog. They are never committed to a board.
+	// Initial user stories need a project to live in. A product starts with one
+	// project (created here when none exists); discovery stories stay in its
+	// backlog and are never committed to a board.
 	const project = plan.stories.length === 0
 		? undefined
-		: resolveArtifactProject(state, product, options, '产品发现', at);
+		: resolveArtifactProject(state, product, options, product.name, at);
 
 	for (const story of plan.stories) {
 		const result = upsertArtifactStory(state, project, story, options, at, 'discovery');
@@ -2408,12 +2417,26 @@ function applyResearchPlan(state, plan, options, at) {
  */
 function upsertArtifactStory(state, project, story, options, at, stage) {
 	const ref = normalizeRef(story.ref);
+	// Discovery stories belong to the product, not one project of it. When the
+	// same research artifact is re-imported into another project (the classic
+	// "产品发现" → real project correction), move the existing row instead of
+	// cloning the whole discovery backlog into the new project.
+	const productIdOf = (projectId) => state.projects.find((entry) => entry.id === projectId)?.productId ?? '';
+	const discoveryProductId = stage === 'discovery' ? productIdOf(project.id) : '';
+	const sameProductDiscovery = (entry) => discoveryProductId !== ''
+		&& entry.stage === 'discovery'
+		&& productIdOf(entry.projectId) === discoveryProductId;
 	let row = state.stories.find((entry) => entry.projectId === project.id && entry.ref === ref);
 	if (row === undefined && ref !== '') {
-		row = state.stories.find((entry) => entry.projectId === project.id && sameStoryKey(entry.key, keyFromRef(ref)));
+		row = state.stories.find((entry) => (entry.projectId === project.id || sameProductDiscovery(entry)) && sameStoryKey(entry.key, keyFromRef(ref)));
 	}
 	if (row === undefined) {
-		row = state.stories.find((entry) => entry.projectId === project.id && story.title !== '' && entry.title === story.title);
+		row = state.stories.find((entry) => entry.projectId === project.id && story.title !== '' && entry.title === story.title)
+			?? state.stories.find((entry) => sameProductDiscovery(entry) && story.title !== '' && entry.title === story.title);
+	}
+	if (row !== undefined && row.projectId !== project.id && sameProductDiscovery(row) === true) {
+		row.projectId = project.id;
+		row.boardId = null;
 	}
 	const card = {
 		title: story.title || story.statement || ref,
@@ -2502,7 +2525,7 @@ function applyPlanningPlan(state, plan, options, at) {
 		platform: plan.product.platform,
 		currentVersion: plan.product.currentVersion
 	});
-	const project = resolveArtifactProject(state, product, options, '产品规划', at);
+	const project = resolveArtifactProject(state, product, options, product.name, at);
 	assignDefined(project.planning, plan.planning);
 	if (plan.actors.length > 0) project.actors = plan.actors;
 	if (plan.impactMap !== null) project.impactMap = plan.impactMap;
@@ -3340,8 +3363,8 @@ export class StoryBoardStore {
 			}
 			case 'planning': {
 				// Without an explicit project, prefer the one that actually carries a
-				// plan: a research import also creates a project, and answering with
-				// the empty "产品发现" project would look like the import failed.
+				// plan: a product may hold more than one project, and answering with
+				// an empty one would look like the import failed.
 				const planCarrier = (entry) => (entry.planning?.objective ?? '') !== ''
 					|| entry.impactMap !== null
 					|| state.epics.some((epic) => epic.projectId === entry.id)

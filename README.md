@@ -41,7 +41,7 @@
 
 启动时的三个约定，保证人机不打架：
 
-- **先建骨架再交给 AI**：`产品` 与 `<产品名> 产品规划` 项目立刻出现在面板里，提示词里 pin 住这两个名字，Agent 导入时按名复用，不会重复建。
+- **先建骨架再交给 AI**：`产品` 与 `<产品名> 产品规划` 项目立刻出现在面板里，提示词里 pin 住这两个名字，**研究产物与规划产物都导入同一个项目**，Agent 不会另建第二个项目。
 - **提示词自带护栏**：只用「本期范围」内的能力、推断标 `analyst_hypothesis`、没有外部来源不编造、第一版只留 6–12 条可端到端验证的故事、**不要替人批量通过评审**。
 - **产物可编辑**：提示词在最后一步是文本框，可以改完再运行。
 
@@ -90,6 +90,8 @@ AI 只产出初稿：研究、旅程、地图、故事、验收标准都能改�
 ## 导入两份 JSON
 
 面板「产品 → 导入产物」，或 Agent 调用 `story_board_import { artifactPath }`。类型按 `document_type` 自动识别，映射如下：
+
+**项目默认规则（v0.4.1）**：一个产品默认只有一个项目。两份产物请传**同一个 `projectName`**；不传时导入会落进该产品已有的项目，只有在产品还没有任何项目时才创建一个**以产品名命名的项目**（例如 `sellersprite`）。显式指定一个不存在的项目名仍会新建。研究产物改投另一个项目时，discovery 故事会按 `ref` **移动**过去，不会复制一份。
 
 | 产物字段 | 落成什么 |
 |---|---|
@@ -175,12 +177,14 @@ draft ──▶ needs_review ──▶ approved
 示例：
 
 ```json
-{"artifactPath":"discovery/opencode/product-research.json","productName":"OpenCode"}
+{"artifactPath":"discovery/opencode/product-research.json","productName":"OpenCode","projectName":"OpenCode 产品规划"}
 ```
 
 ```json
-{"artifactPath":"discovery/opencode/agile-planning.json","projectName":"OpenCode 产品规划"}
+{"artifactPath":"discovery/opencode/agile-planning.json","productName":"OpenCode","projectName":"OpenCode 产品规划"}
 ```
+
+两份产物用**同一个 `projectName`**；已有产品就用它已有的项目名。省略 `projectName` 也能落在同一个项目（复用现有项目，没有则以产品名建一个），但显式写出来更不容易出错。
 
 ```json
 {"action":"review_story","key":"AS-001","decision":"approve","reviewer":"张三","note":"AC 已确认"}

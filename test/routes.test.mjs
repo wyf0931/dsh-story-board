@@ -350,3 +350,33 @@ test('the compose-start route validates its input and pins the project name', as
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+
+test('research import reuses the product project when projectName is omitted', async () => {
+	const dir = await mkdtemp(join(tmpdir(), 'dsh-sb-routes-'));
+	const artifactPath = join(dir, 'product-research.json');
+	process.env.DSH_STORY_BOARD_STORE = join(dir, 'store.json');
+	try {
+		const h = harness();
+		const product = (await h.call('/api/story-board/command', { action: 'create_product', name: 'sellersprite' })).value.product;
+		const project = (await h.call('/api/story-board/command', {
+			action: 'create_project',
+			productId: product.id,
+			name: '第一期'
+		})).value.project;
+		await writeFile(artifactPath, JSON.stringify(RESEARCH_FIXTURE), 'utf8');
+		const imported = await h.call('/api/story-board/import-artifact', {
+			path: artifactPath,
+			productName: 'sellersprite'
+		});
+		assert.equal(imported.ok, true);
+		assert.equal(imported.value.project.id, project.id);
+		const state = (await h.call('/api/story-board/state', {})).value;
+		assert.equal(state.projects.length, 1);
+		assert.equal(state.stories.filter((story) => story.stage === 'discovery').length, 1);
+		assert.equal(state.stories[0].projectId, project.id);
+	} finally {
+		delete process.env.DSH_STORY_BOARD_STORE;
+		await rm(dir, { recursive: true, force: true });
+	}
+});
